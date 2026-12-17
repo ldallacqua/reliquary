@@ -47,6 +47,8 @@ body {
   50% { opacity: 1; transform: scale(1.04); }
 }
 
+/* The installer's line, exactly (installer.nsi: Cascadia Mono, 8 pt, regular, no tracking): an
+   update passes from this window to the installer's and back, and the line must not jump. */
 .status {
   position: absolute;
   left: 0;
@@ -55,8 +57,7 @@ body {
   height: 18px;
   margin: 0;
   text-align: center;
-  font: 500 11px/18px "JetBrains Mono Variable", "Cascadia Mono", Consolas, monospace;
-  letter-spacing: 0.14em;
+  font: 400 8pt/18px "Cascadia Mono", "JetBrains Mono Variable", Consolas, monospace;
   text-transform: uppercase;
   font-variant-numeric: tabular-nums;
 }

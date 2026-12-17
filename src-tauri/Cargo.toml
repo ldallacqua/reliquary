@@ -1,6 +1,6 @@
 [package]
 name = "reliquary"
-version = "0.2.0"
+version = "0.2.1"
 description = "Reliquary: an ad-free Warframe companion (Foundry + Mastery Helper)"
 edition = "2024"
 license = "MIT"

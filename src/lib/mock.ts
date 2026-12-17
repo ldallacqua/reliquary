@@ -182,3 +182,13 @@ export async function userdataSave(data: unknown): Promise<void> {
   if (scenario === "fresh" || scenario === "empty-log") return;
   localStorage.setItem(USER_KEY, JSON.stringify(data));
 }
+
+/** `?update=0.9.0` previews an update waiting in the title bar. */
+export async function updateReady(): Promise<string | null> {
+  return new URLSearchParams(location.search).get("update");
+}
+
+export async function updateInstall(): Promise<void> {
+  await sleep(900);
+  return fail("internal", "The browser preview installs nothing.");
+}

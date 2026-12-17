@@ -8,7 +8,13 @@ A personal Warframe companion for Windows: a **Foundry** that tracks the parts y
 
 Reliquary isn't affiliated with Digital Extremes.
 
-## Run it
+## Install
+
+Download `Reliquary_<version>_x64-setup.exe` from the [latest release](https://github.com/ldallacqua/reliquary/releases/latest) and run it. It installs for your Windows user only, with no questions, and opens Reliquary. Windows SmartScreen may warn about an unknown publisher the first time: **More info → Run anyway**.
+
+Reliquary updates itself. At every start it looks for a new version and installs it before it opens; while it is open, it downloads one quietly and offers **Update** in the title bar. Every update is signed, and Reliquary refuses one that isn't. More in [docs/desktop.md](docs/desktop.md).
+
+## Run it from source
 
 Needs Node 22+, pnpm 10, Rust (stable) and the Visual Studio C++ build tools.
 
@@ -37,11 +43,15 @@ Profile refreshes are rate-limited on purpose (2 min after a success, 15 min aft
 | Command | What it does |
 |---|---|
 | `pnpm dev` | Frontend only, in a browser, on a mock backend (`src/lib/mock.ts`) |
-| `pnpm test` / `pnpm test:rust` | Unit tests (mastery math / catalog + profile parsing) |
+| `pnpm check` | Everything CI checks: types, both test suites, clippy |
+| `pnpm test` / `pnpm test:rust` | Unit tests (mastery math / catalog, profile parsing, updates) |
 | `pnpm typecheck` | TypeScript |
 | `pnpm mock:catalog` | Rebuild `mock/catalog.json` from the cached WFCD files |
 | `node scripts/review-shots.mjs` | Screenshot every state at 1280/1600/1920 in en and pt-BR (needs `pnpm dev` running) |
+| `pnpm release` | Build, sign and publish a release that installed apps pick up ([how](docs/desktop.md#making-a-release)) |
 
-The browser preview takes `?scenario=` (`synced`, `midgame`, `fresh`, `skipped`, `sync-error`, `catalog-error`, `loading`, `all-mastered`, `empty-log`) plus `?view=`, `?strategy=`, `?open=<item name>`, `?search=`, `?settings=1` and `?lang=`.
+The browser preview takes `?scenario=` (`synced`, `midgame`, `fresh`, `skipped`, `sync-error`, `catalog-error`, `loading`, `all-mastered`, `empty-log`) plus `?view=`, `?strategy=`, `?open=<item name>`, `?search=`, `?settings=1`, `?lang=` and `?update=<version>`.
 
 Layout: `src-tauri/` (Rust: catalog builder, profile client with cooldown guard, market client, image cache), `src/lib/` (pure logic + data hooks), `src/components/` and `src/views/` (UI), `design/` (the design spec, tokens, motion presets and the reference prototype).
+
+**Working on it, with or without an AI agent:** read [AGENTS.md](AGENTS.md) first. It is the one rulebook for every person and every agent (Claude, ChatGPT/Codex, Gemini, Copilot, Cursor, Windsurf, Cline, Aider, Junie).

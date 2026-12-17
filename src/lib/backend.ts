@@ -48,6 +48,26 @@ export const backend = {
   userdataLoad: (): Promise<unknown> => (isTauri ? call("userdata_load") : mock.userdataLoad()),
   userdataSave: (data: unknown): Promise<void> =>
     isTauri ? call("userdata_save", { data }) : mock.userdataSave(data),
+
+  /** The main window's first screen is drawn: it comes forward and the splash closes. */
+  appReady: (): Promise<void> => (isTauri ? call("app_ready") : Promise.resolve()),
+  /** The version downloaded while the app ran and waiting to be installed, if any. */
+  updateReady: (): Promise<string | null> => (isTauri ? call("update_ready") : mock.updateReady()),
+  /** Installs the waiting update: the app ends and the installer opens the new version. */
+  updateInstall: (): Promise<void> => (isTauri ? call("update_install") : mock.updateInstall()),
+  /** Called with the version when one is downloaded while the app runs. Returns how to stop. */
+  onUpdateReady: (cb: (version: string) => void): (() => void) => {
+    if (!isTauri) return () => {};
+    let stop: (() => void) | undefined;
+    let stopped = false;
+    void import("@tauri-apps/api/event").then(({ listen }) =>
+      listen<string>("update-ready", (e) => cb(e.payload)).then((un) => (stopped ? un() : (stop = un))),
+    );
+    return () => {
+      stopped = true;
+      stop?.();
+    };
+  },
 };
 
 const IMG_REMOTE = "https://raw.githubusercontent.com/wfcd/warframe-items/master/data/img/";

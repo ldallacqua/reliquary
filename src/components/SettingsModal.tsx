@@ -213,7 +213,7 @@ function Modal() {
 
           <section className="set-sec">
             <h3>{t("set.about")}</h3>
-            <p className="about">{t("set.aboutT")}</p>
+            <p className="about">{t("set.aboutT", { v: __APP_VERSION__ })}</p>
           </section>
         </div>
       </motion.div>

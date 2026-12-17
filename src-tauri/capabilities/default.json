@@ -1,8 +1,11 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions for the main Reliquary window",
-  "windows": ["main"],
+  "description": "Permissions for Reliquary's windows: the main window and the splash",
+  "windows": [
+    "main",
+    "splash"
+  ],
   "permissions": [
     "core:default",
     "core:window:allow-minimize",

@@ -7,18 +7,24 @@ pub mod http;
 mod images;
 pub mod market;
 pub mod profile;
+mod updates;
 
-use std::{path::PathBuf, sync::Arc};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use serde_json::Value;
-use tauri::{Manager, State};
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 use crate::{
     catalog::Catalog,
     error::{CmdError, CmdResult},
     market::{MarketIndex, MarketPrice, MarketState},
     profile::{LogHint, ProfileSnapshot, ProfileState},
+    updates::{Step, Updates},
 };
+
+/// How long the main window may take to say its first screen is drawn before it is shown anyway.
+const SHOW_AT_MOST: Duration = Duration::from_secs(10);
 
 pub struct AppState {
     data_dir: PathBuf,
@@ -108,10 +114,127 @@ async fn userdata_save(state: Shared<'_>, data: Value) -> CmdResult<()> {
         .await
 }
 
+/// Asked by the splash, first thing at every start (docs/desktop.md, "Starting"): an update found
+/// in a few seconds is installed, and the installer opens the new version; otherwise the main window
+/// is made, unseen, and `app_ready` brings it forward.
+#[tauri::command]
+async fn start(app: AppHandle, on_step: Channel<Step>) -> Result<(), String> {
+    updates::at_start(&app, &on_step).await;
+    let _ = on_step.send(Step::Opening);
+    open_main(&app).map_err(|error| error.to_string())
+}
+
+/// Asked by the main window once its first screen is drawn: it comes forward and the splash goes.
+#[tauri::command]
+fn app_ready(window: WebviewWindow) {
+    if window.label() == "main" {
+        reveal(&window);
+    }
+}
+
+/// The version downloaded while the app ran and waiting to be installed, if any.
+#[tauri::command]
+fn update_ready(updates: State<'_, Updates>) -> Option<String> {
+    updates.ready()
+}
+
+/// Installs the waiting update: the app ends and the installer opens the new version. An error
+/// means it could not, and the app goes on.
+#[tauri::command]
+fn update_install(updates: State<'_, Updates>) -> Result<(), String> {
+    updates.install()
+}
+
+/// The small window every start opens with, the size and look of the installer's, in the same
+/// place: without a shadow it has no invisible resize border, so it centers as the installer does.
+fn open_splash(app: &AppHandle) -> tauri::Result<()> {
+    let splash = WebviewWindowBuilder::new(app, "splash", WebviewUrl::App("splash.html".into()))
+        .title("Reliquary")
+        .inner_size(320.0, 360.0)
+        .resizable(false)
+        .maximizable(false)
+        .minimizable(false)
+        .decorations(false)
+        .shadow(false)
+        .background_color(tauri::window::Color(10, 12, 20, 255))
+        .center()
+        .build()?;
+    round_corners(&splash);
+    Ok(())
+}
+
+/// Windows 11's rounded corners, which a window without a frame doesn't get by itself. Windows 10
+/// has none and ignores this.
+#[cfg(windows)]
+fn round_corners(window: &WebviewWindow) {
+    use windows_sys::Win32::Graphics::Dwm::{DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_ROUND, DwmSetWindowAttribute};
+    if let Ok(hwnd) = window.hwnd() {
+        let round = DWMWCP_ROUND;
+        // SAFETY: a live window handle, and a pointer to a value of the size given.
+        unsafe {
+            DwmSetWindowAttribute(
+                hwnd.0 as _,
+                DWMWA_WINDOW_CORNER_PREFERENCE as u32,
+                (&raw const round).cast(),
+                size_of_val(&round) as u32,
+            );
+        }
+    }
+}
+
+#[cfg(not(windows))]
+fn round_corners(_window: &WebviewWindow) {}
+
+/// The main window, from its entry in `tauri.conf.json`, unseen until its first screen is drawn.
+fn open_main(app: &AppHandle) -> tauri::Result<()> {
+    if let Some(main) = app.get_webview_window("main") {
+        reveal(&main);
+        return Ok(());
+    }
+    let config = app
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|window| window.label == "main")
+        .cloned()
+        .expect("tauri.conf.json describes the main window");
+    let main = WebviewWindowBuilder::from_config(app, &config)?.build()?;
+    updates::watch(app);
+    // A first screen slow to draw is shown anyway, rather than leave the splash up.
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(SHOW_AT_MOST).await;
+        reveal(&main);
+    });
+    Ok(())
+}
+
+/// The main window comes forward and the splash goes.
+fn reveal(main: &WebviewWindow) {
+    if !main.is_visible().unwrap_or(false) {
+        let _ = main.show();
+        let _ = main.set_focus();
+    }
+    if let Some(splash) = main.app_handle().get_webview_window("splash") {
+        let _ = splash.close();
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // A second start brings the running app forward instead of opening another.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            let window = app.get_webview_window("main").or_else(|| app.get_webview_window("splash"));
+            if let Some(window) = window {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(Updates::default())
         .setup(|app| {
             let data_dir = match std::env::var_os("RELIQUARY_DATA_DIR") {
                 Some(dir) => PathBuf::from(dir),
@@ -124,6 +247,7 @@ pub fn run() {
                 agent: http::agent(),
                 data_dir,
             }));
+            open_splash(app.handle())?;
             Ok(())
         })
         .register_asynchronous_uri_scheme_protocol("wfimg", |ctx, request, responder| {
@@ -144,6 +268,10 @@ pub fn run() {
             market_cached,
             userdata_load,
             userdata_save,
+            start,
+            app_ready,
+            update_ready,
+            update_install,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Reliquary");

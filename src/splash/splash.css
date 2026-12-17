@@ -1,0 +1,140 @@
+/* The splash (splash.html): 320 x 360, the installer's window drawn again by the app.
+   Positions match src-tauri/installer/installer.nsi: the mark at 112,102 (96 square), the line at
+   226, the bar at 80,253 (160 x 4). Colors are design/DESIGN.md's (void-900, fg-3, gold-400). */
+
+* { box-sizing: border-box; }
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: #0a0c14;
+  color: #8a93a9;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+.splash {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  /* A faint halo behind the mark: the core's cyan, the frame's gold. */
+  background:
+    radial-gradient(120px 120px at 50% 150px, rgb(54 209 238 / 0.09), transparent 70%),
+    radial-gradient(220px 160px at 50% 150px, rgb(221 178 89 / 0.05), transparent 75%);
+}
+
+.mark {
+  position: absolute;
+  left: 112px;
+  top: 102px;
+  width: 96px;
+  height: 96px;
+  border-radius: 21px;
+  box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.9);
+}
+
+.mark .core {
+  transform-origin: 16px 16px;
+  animation: breathe 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@keyframes breathe {
+  0%,
+  100% { opacity: 0.78; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1.04); }
+}
+
+.status {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 226px;
+  height: 18px;
+  margin: 0;
+  text-align: center;
+  font: 500 11px/18px "JetBrains Mono Variable", "Cascadia Mono", Consolas, monospace;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.bar {
+  position: absolute;
+  left: 80px;
+  top: 253px;
+  width: 160px;
+  height: 4px;
+  border-radius: 2px;
+  background: #222839;
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  width: 0;
+  border-radius: 2px;
+  background: #ddb259;
+  box-shadow: 0 0 10px rgb(221 178 89 / 0.55);
+  transition: width 0.25s ease-out;
+}
+
+/* Waiting without a number: a short segment glides across. */
+.bar[data-waiting] .fill {
+  width: 38%;
+  transition: none;
+  animation: glide 1.25s cubic-bezier(0.65, 0, 0.35, 1) infinite alternate;
+}
+
+@keyframes glide {
+  from { transform: translateX(-12%); }
+  to { transform: translateX(175%); }
+}
+
+.failed {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 272px;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.failed[hidden] { display: none; }
+
+.btn {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 6px;
+  border: 1px solid #2d3449;
+  background: #141824;
+  color: #b3bacb;
+  font: 600 12px/26px "Inter Variable", "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+
+.btn:hover { background: #1a1f2e; color: #eef0f6; }
+.btn.primary { border-color: transparent; background: #f1ecdf; color: #0a0c14; }
+.btn.primary:hover { background: #fbf8f1; }
+.btn:focus-visible { outline: 2px solid #36d1ee; outline-offset: 2px; }
+
+.version {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 14px;
+  margin: 0;
+  text-align: center;
+  font: 500 10px/14px "JetBrains Mono Variable", "Cascadia Mono", Consolas, monospace;
+  letter-spacing: 0.08em;
+  color: #5d6579;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mark .core { animation: none; opacity: 0.9; }
+  .bar[data-waiting] .fill { animation: none; width: 100%; opacity: 0.45; }
+  .fill { transition: none; }
+}

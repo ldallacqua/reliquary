@@ -6,6 +6,7 @@ import { ItemDrawer } from "@/components/ItemDrawer";
 import { LiveRegion, TooltipLayer } from "@/components/primitives";
 import { SettingsModal } from "@/components/SettingsModal";
 import { TitleBar } from "@/components/TitleBar";
+import { backend } from "@/lib/backend";
 import { findByName, useAppData } from "@/lib/data";
 import { page } from "@/lib/motion";
 import { useUser } from "@/lib/store";
@@ -38,6 +39,20 @@ export function App() {
   useEffect(() => {
     document.documentElement.lang = language;
   }, [language]);
+
+  // The window starts unseen behind the splash; once the player's data is here and the first real
+  // screen has painted, it comes forward and the splash closes (docs/desktop.md, "Starting").
+  useEffect(() => {
+    if (!loaded) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => void backend.appReady().catch(() => {}));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [loaded]);
 
   // One quiet refresh at launch when the saved profile is old.
   const autoSynced = useRef(false);

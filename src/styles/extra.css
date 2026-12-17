@@ -106,3 +106,18 @@ textarea.field { height: auto; padding: 8px 10px; resize: vertical; line-height:
 /* Once a part is owned its drop sources matter less: fade them back. */
 .comp.is-own .relics { opacity: .55; transition: opacity .2s; }
 .comp.is-own:hover .relics { opacity: 1; }
+
+/* Update waiting (TitleBar.tsx, UpdateButton): a gold pill beside Settings, and its popover. */
+.update-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px 0 9px; margin-right: 2px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--gold-200); background: rgb(221 178 89 / .1); border: 1px solid rgb(221 178 89 / .32); box-shadow: 0 0 18px -6px rgb(221 178 89 / .5); transition: background-color .16s, border-color .16s, color .16s; }
+.update-btn:hover, .update-btn.is-open { color: var(--gold-100); background: rgb(221 178 89 / .16); border-color: rgb(221 178 89 / .5); }
+.update-btn .i { color: var(--gold-300); }
+.update-btn:focus-visible { outline: 2px solid var(--lumen-400); outline-offset: 2px; }
+.pop.update-pop { width: 300px; padding: 14px; }
+.update-pop .up-head { display: flex; align-items: center; gap: 8px; }
+.update-pop .up-gem { width: 7px; height: 7px; border-radius: 1px; transform: rotate(45deg); background: var(--gold-300); box-shadow: 0 0 8px var(--gold-400); flex: none; }
+.update-pop .up-title { font-family: var(--font-display); font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-1); }
+.update-pop .up-ver { margin-left: auto; font-family: var(--font-mono); font-size: 11px; color: var(--gold-300); }
+.update-pop .up-body { margin: 10px 0 0; font-size: 12.5px; line-height: 18px; color: var(--fg-2); }
+.update-pop .up-fail { margin: 10px 0 0; padding: 8px 10px; border-radius: 6px; font-size: 12px; line-height: 17px; color: #ffc9c2; background: rgb(255 111 97 / .1); border: 1px solid rgb(255 111 97 / .3); }
+.update-pop .up-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+.update-pop .btn:disabled { opacity: .7; cursor: progress; }

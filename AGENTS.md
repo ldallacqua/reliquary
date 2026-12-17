@@ -1,0 +1,161 @@
+# Working on Reliquary
+
+Reliquary is a Windows desktop companion for Warframe, with no ads and no account. Its **Foundry**
+tracks the parts you own for every item, and its **Mastery Helper** says what to build next. Both
+read mastery from the player's public Warframe profile. This file is for anyone, human or AI, about
+to change the code.
+
+**One set of rules for every agent.** Claude, ChatGPT/Codex, Gemini, Copilot, Cursor, Windsurf,
+Cline, Aider, Junie and any other agent work under this file and the documents it links, and
+nothing else. A tool's own file (`CLAUDE.md`, `GEMINI.md`, `.cursor/`, `.github/copilot-instructions.md`
+and the rest, listed [at the end](#where-each-tool-finds-these-rules)) only points here. Never write a
+rule, a checklist or a procedure only in one of those: write it here or in `docs/`, and let the tool's
+file point to it. Where a tool has a helper for a step (a browser panel, a subagent, a skill), it is
+one way to do that step, next to the plain steps any agent can follow by hand.
+
+Read first, in this order:
+
+1. [README.md](README.md): what it does and how to run it.
+2. [docs/desktop.md](docs/desktop.md): the window, the installer, the updates and how a release is made.
+3. [design/DESIGN.md](design/DESIGN.md): the design system and every screen's spec. The UI follows it.
+4. [design/strings.md](design/strings.md): the voice of every line of copy, in both languages.
+
+## Rules that are not negotiable
+
+1. **Never touch the game.** No reading of the game's memory or network traffic, no injection, no
+   overlay, no changes to its files. Those break Warframe's terms and can get the account banned.
+   Reliquary reads two things only: the public profile service, and the game's own log (`EE.log`),
+   read-only, for the last display name.
+2. **Digital Extremes' profile service is rate-limited by IP.** Bad or repeated requests can block the
+   owner's IP from logging into Warframe. Never call it from tests, scripts, loops or "just to check":
+   only the app calls it, when the player asks, behind the cooldown in `src-tauri/src/profile.rs`
+   (2 minutes after a success, 15 after a failure). Validate the ID (24 hexadecimal characters) before
+   any request, and never retry by yourself.
+3. **A player's account ID and name are private.** Never commit, log, print or paste one, in code,
+   tests, issues or commit messages. Sample data uses made-up names (`Orvane`, `Nyxveil`) and IDs
+   that are obviously fake (`0123456789abcdef01234567`).
+4. **Art and data come from the community dataset only**:
+   [WFCD warframe-items](https://github.com/WFCD/warframe-items) (MIT), and prices from
+   [warframe.market](https://warframe.market). No Digital Extremes logo, no Lotus symbol, no game UI
+   copied, and nothing copied from another companion app's look. Reliquary's mark and palette are its
+   own (`design/DESIGN.md`, section 2).
+5. **No secret leaves its place.** The updater's signing key lives outside the repository
+   ([docs/desktop.md](docs/desktop.md#the-signing-key)); `.env.local` is never committed;
+   `.env.example` holds names only. Never print a secret, commit one, or paste one into a message.
+6. **Tests never touch the network.** Not WFCD, not Digital Extremes, not warframe.market. They use
+   fixtures and the mock backend.
+7. **English in the code, two languages in the app.** Code, comments, commit messages and docs are in
+   English. Every line the player reads exists in English (`en`) and Brazilian Portuguese (`pt-BR`),
+   in `src/lib/i18n.ts`, with the same keys in both dictionaries.
+8. **No screen is done before it is reviewed.** Look at every state of a changed screen at 1280×800,
+   1600×900 and 1920×1080, in both languages ([how](#checking-a-change)), and fix what you find
+   first. Feedback sits on the thing it is about (a card, a part, a row), never in a separate panel
+   or activity log.
+9. **Releases are made one way.** `pnpm release`, from a clean `main` that is what GitHub has, for a
+   version not released before ([docs/desktop.md](docs/desktop.md#making-a-release)). Never publish a
+   release by hand, and never replace one that installed apps may have downloaded.
+
+## Commands
+
+| Command | Does |
+| --- | --- |
+| `pnpm install` | Dependencies. Node 22+, pnpm 10 |
+| `pnpm dev` | The UI in a browser at http://localhost:1430, on the mock backend (`src/lib/mock.ts`). Run `pnpm mock:catalog` once first |
+| `pnpm mock:catalog` | Downloads the WFCD dataset into `.cache/wfcd` (once) and writes `mock/catalog.json` for the browser preview |
+| `pnpm app:dev` | The desktop app with hot reload. Needs Rust (stable, MSVC) and Visual Studio's C++ build tools |
+| `pnpm app:build` | A local installer, unsigned for updates: `…/release/bundle/nsis/Reliquary_<version>_x64-setup.exe` |
+| `pnpm release` | Builds, signs and publishes the version in `src-tauri/tauri.conf.json` as a GitHub release, which every installed app picks up |
+| `pnpm typecheck` | TypeScript |
+| `pnpm test` | Front-end unit tests (Vitest) |
+| `pnpm test:rust` | Rust unit tests: catalog transform, profile parsing and ID checks, update steps |
+| `pnpm check` | Everything CI checks: types, both test suites, clippy |
+| `node scripts/review-shots.mjs [out] [filter]` | Screenshots of every screen state at the three sizes in both languages, for the UI review. Needs `pnpm dev` running |
+
+**Windows path length.** The repository may sit in a deep folder, and MSVC fails on long paths. If a
+Rust build fails with a path error, point Cargo at a short folder before building:
+`$env:CARGO_TARGET_DIR = "C:\rq-target"` (PowerShell). Every script here honors `CARGO_TARGET_DIR`.
+
+## Where things are
+
+| Path | What |
+| --- | --- |
+| `src-tauri/src/catalog.rs` | Downloads the WFCD dataset (with ETags) and turns it into the app's catalog: items, parts, relics, resources |
+| `src-tauri/src/profile.rs` | The public profile: ID validation, the request, parsing, the cooldown guard, the `EE.log` hint |
+| `src-tauri/src/market.rs` | warframe.market: the item index and lowest sell prices, cached |
+| `src-tauri/src/images.rs` | The `wfimg://` protocol: item art from WFCD, cached on disk |
+| `src-tauri/src/lib.rs` | Commands the UI calls, app state, plugins, the splash and the main window |
+| `src-tauri/src/updates.rs` | Updates: installed at a start from the splash, or downloaded while the app runs and offered in the title bar |
+| `src-tauri/installer/installer.nsi` | The installer: Tauri's template, made into a one-step branded window ([docs/desktop.md](docs/desktop.md#the-installer)) |
+| `src/lib/` | Logic without UI: mastery math, Foundry filters, the helper's strategies, i18n, stores, the backend bridge (`backend.ts`) and its browser mock (`mock.ts`) |
+| `src/components/`, `src/views/` | The UI: title bar, cards, drawer, settings; Foundry, Mastery, Onboarding |
+| `src/styles/` | `tokens.css` (design tokens), `app.css` (components), `extra.css` (additions). Tailwind 4 is loaded too |
+| `design/` | The design spec, tokens, motion presets, copy, and the HTML prototype the UI was built from |
+| `mock/` | `profile.json`, a sample profile with a made-up name. `catalog.json` is generated, not committed |
+| `splash.html`, `src/splash/` | The splash every start opens with, drawn like the installer ([docs/desktop.md](docs/desktop.md#starting)) |
+| `scripts/` | The review screenshots (`review-shots.mjs`) and the release (`release.mjs`) |
+
+## How it works
+
+- **Tauri 2** with a Rust backend and a React 19 + TypeScript + Vite front end in WebView2. The window
+  has no Windows title bar: the app draws its own (`TitleBar.tsx`), with drag regions and the window
+  buttons.
+- **Data:** the catalog is built from WFCD's JSON files (refreshed when their ETags change) and kept
+  in the app's data folder (`%APPDATA%\io.github.ldallacqua.reliquary`). The profile gives XP per
+  item; mastery comes from it with the rules in `src/lib/mastery.ts`. Part marks are the player's,
+  stored locally (`userdata_load` / `userdata_save`).
+- **State:** TanStack Query for everything the backend returns, zustand for the player's own data
+  (`store.ts`) and the UI (`ui.ts`).
+- **Motion:** `motion` (Framer Motion), with presets in `src/lib/motion.ts`. Every animation honors
+  the motion setting (system, reduced, full).
+- **Browser preview:** outside Tauri, `backend.ts` uses `mock.ts`. URL parameters pick a state:
+  `?scenario=` (`synced`, `midgame`, `fresh`, `skipped`, `sync-error`, `catalog-error`, `loading`,
+  `all-mastered`, `empty-log`), `?view=`, `?strategy=`, `?open=<item name>`, `?search=`,
+  `?settings=1`, `?lang=en|pt-BR`, `?update=<version>` (an update waiting).
+
+## Checking a change
+
+1. `pnpm check`: types, front-end and Rust tests, clippy. CI runs the same on every push.
+2. **A UI change:** start `pnpm dev`, then `node scripts/review-shots.mjs review/shots <screen>` and
+   look at every picture it writes (`review/` is not committed). Any agent can do this; one with a
+   browser tool can also open http://localhost:1430 with the parameters above and look directly.
+3. **A change to the window, the installer or updates:** build with `pnpm app:build`, run the result,
+   and follow [docs/desktop.md](docs/desktop.md#checking-the-desktop-app).
+4. Never call the real profile service to test. The mock backend and `profile_import` (a pasted
+   profile JSON) cover every profile state.
+
+## Things that bite
+
+- **Tailwind 4 utilities share names with component classes.** The mastery ring is `.mring` because
+  Tailwind's `ring` utility broke `.ring`. Before naming a class, check it is not a Tailwind utility.
+- **Release builds tighten the content security policy.** Tauri adds nonces to the policy in a
+  release build, which switches off `'unsafe-inline'`. `style-src` is kept as written
+  (`dangerousDisableAssetCspModification`) because motion's page transitions inject a `<style>`.
+  Check a release build's console after touching the policy.
+- **The installer template follows the Tauri CLI.** `src-tauri/installer/installer.nsi` is Tauri's
+  template with marked changes. When the CLI is upgraded, start from its new template and make the
+  same changes ([docs/desktop.md](docs/desktop.md#the-installer)).
+- **Prices are fetched one at a time**, through a queue (`usePriceQueue.ts`), to stay well inside
+  warframe.market's limits. Don't parallelize them.
+
+## Git
+
+- `main` is the branch releases are made from. Work on a branch and open a pull request, or commit to
+  `main` directly for small changes; never force-push `main`.
+- Commit messages: a short imperative summary in English, then why, if it isn't obvious.
+- Never commit `review/`, `release/`, `.env.local`, `mock/catalog.json` or anything under `.cache/`.
+
+## Where each tool finds these rules
+
+Every file below only points here. Most tools (Codex, ChatGPT, Copilot's coding agent, Cursor, Zed,
+Amp, opencode, Windsurf, Jules) read `AGENTS.md` directly.
+
+| Tool | Its file |
+| --- | --- |
+| Claude Code | `CLAUDE.md` (imports this file) |
+| Gemini CLI | `GEMINI.md` (imports this file) |
+| GitHub Copilot | `.github/copilot-instructions.md` |
+| Cursor | `.cursor/rules/agents.mdc` |
+| Windsurf | `.windsurf/rules/agents.md` |
+| Cline | `.clinerules/agents.md` |
+| Aider | `.aider.conf.yml` (loads this file) |
+| JetBrains Junie | `.junie/guidelines.md` |

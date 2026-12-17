@@ -62,13 +62,22 @@ const KEYS: (keyof UserData)[] = [
 ];
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let pendingSave: (() => Promise<void>) | undefined;
 function scheduleSave(get: () => UserStore) {
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
+  pendingSave = () => {
+    pendingSave = undefined;
     const state = get();
     const data = Object.fromEntries(KEYS.map((k) => [k, state[k]]));
-    void backend.userdataSave(data);
-  }, 350);
+    return backend.userdataSave(data);
+  };
+  saveTimer = setTimeout(() => void pendingSave?.(), 350);
+}
+
+/** Writes any change still waiting for its debounce, now. Before an update ends the app. */
+export async function flushSave(): Promise<void> {
+  clearTimeout(saveTimer);
+  await pendingSave?.();
 }
 
 export const useUser = create<UserStore>((set, get) => ({

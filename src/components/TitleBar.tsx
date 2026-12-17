@@ -1,15 +1,16 @@
 // Custom title bar (the window is frameless): brand, page nav, profile chip, window controls.
 
-import { Anvil, Award, Gem, Minus, Orbit, RefreshCw, Settings, Square, Store, X } from "lucide-react";
+import { Anvil, ArrowDownToLine, Award, Gem, Minus, Orbit, RefreshCw, Settings, Square, Store, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { isTauri } from "@/lib/backend";
+import { backend, isTauri } from "@/lib/backend";
 import { useAppData } from "@/lib/data";
 import { useI18n, type StringKey } from "@/lib/i18n";
 import { spring } from "@/lib/motion";
-import { useUser } from "@/lib/store";
+import { flushSave, useUser } from "@/lib/store";
 import { useCooldown, useSync } from "@/lib/sync";
 import { useUi, type View } from "@/lib/ui";
-import { BrandMark, Seal, useNow } from "./primitives";
+import { BrandMark, Popover, Seal, useNow, usePopover } from "./primitives";
 
 const NAV: [View, typeof Anvil][] = [
   ["foundry", Anvil],
@@ -82,6 +83,7 @@ export function TitleBar({ setup }: { setup: boolean }) {
       )}
       <div className="drag" data-tauri-drag-region />
       {!setup && <ProfileChip />}
+      <UpdateButton />
       <button type="button" className="icon-btn" aria-label={t("nav.settings")} data-tip={t("nav.settings")} onClick={() => setSettings(true)}>
         <Settings className="i" />
       </button>
@@ -163,5 +165,75 @@ function ProfileChip() {
         </button>
       )}
     </div>
+  );
+}
+
+/**
+ * An update downloaded while the app ran (docs/desktop.md, "Updates"). Nothing installs until the
+ * player says so; installing ends the app and the installer opens the new version.
+ */
+function UpdateButton() {
+  const { t } = useI18n();
+  const [version, setVersion] = useState<string | null>(null);
+  const [state, setState] = useState<"idle" | "installing" | "failed">("idle");
+  const pop = usePopover();
+
+  useEffect(() => {
+    void backend.updateReady().then((v) => v && setVersion(v));
+    return backend.onUpdateReady(setVersion);
+  }, []);
+
+  if (!version) return null;
+
+  const install = async () => {
+    setState("installing");
+    try {
+      // Marks still waiting for their debounce are written before the app ends.
+      await flushSave();
+      await backend.updateInstall();
+    } catch {
+      setState("failed");
+    }
+  };
+
+  return (
+    <>
+      <motion.button
+        ref={pop.ref}
+        type="button"
+        className={`update-btn${pop.open ? " is-open" : ""}`}
+        aria-haspopup="dialog"
+        aria-expanded={pop.open}
+        data-tip={pop.open ? undefined : t("upd.tip", { v: version })}
+        onClick={pop.toggle}
+        initial={{ opacity: 0, scale: 0.85 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={spring.ui}
+      >
+        <ArrowDownToLine className="i i-sm" />
+        <span>{t("upd.btn")}</span>
+      </motion.button>
+      <Popover anchor={pop.ref} open={pop.open} onClose={pop.close} className="update-pop" label={t("upd.title")}>
+        <div className="up-head">
+          <span className="up-gem" aria-hidden="true" />
+          <span className="up-title">{t("upd.title")}</span>
+          <span className="up-ver">v{version}</span>
+        </div>
+        <p className="up-body">{t("upd.body", { v: version })}</p>
+        {state === "failed" && (
+          <p className="up-fail" role="alert">
+            {t("upd.failed")}
+          </p>
+        )}
+        <div className="up-actions">
+          <button type="button" className="btn btn-secondary btn-sm" onClick={pop.close}>
+            {t("upd.later")}
+          </button>
+          <button type="button" className="btn btn-primary btn-sm" disabled={state === "installing"} onClick={() => void install()}>
+            {state === "installing" ? t("upd.installing") : t("upd.now")}
+          </button>
+        </div>
+      </Popover>
+    </>
   );
 }

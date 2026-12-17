@@ -1,4 +1,4 @@
-//! `cargo run --bin export-catalog -- <cache-dir> <out.json>`
+//! `cargo run --example export_catalog -- <cache-dir> <out.json>` (or `pnpm mock:catalog`)
 //!
 //! Downloads (or reuses) the dataset into `<cache-dir>` and writes the catalog the app would
 //! build. The browser preview (`pnpm dev` without Tauri) reads this file.
@@ -8,7 +8,7 @@ use std::path::PathBuf;
 fn main() {
     let mut args = std::env::args().skip(1);
     let (Some(cache), Some(out)) = (args.next(), args.next()) else {
-        eprintln!("usage: export-catalog <cache-dir> <out.json>");
+        eprintln!("usage: export_catalog <cache-dir> <out.json>");
         std::process::exit(2);
     };
     let cache = PathBuf::from(cache);

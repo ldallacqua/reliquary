@@ -1,0 +1,4 @@
+# Aider: Reliquary's rules for every agent are in AGENTS.md, loaded read-only into every chat.
+# Never write a rule here: write it in AGENTS.md or docs/.
+read:
+  - AGENTS.md

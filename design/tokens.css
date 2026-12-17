@@ -1,0 +1,535 @@
+/* ════════════════════════════════════════════════════════════════════════════
+   Reliquary design tokens, a drop-in for Tailwind CSS v4 (CSS-first config).
+
+   Usage (src/styles.css):
+     @import "tailwindcss";
+     @import "./tokens.css";
+
+   Fonts (npm):
+     @fontsource-variable/oxanium          display, wordmark, big numbers
+     @fontsource-variable/inter            all UI text
+     @fontsource-variable/jetbrains-mono   paths, account IDs, technical details
+   Import them once in main.tsx:
+     import "@fontsource-variable/oxanium";
+     import "@fontsource-variable/inter";
+     import "@fontsource-variable/jetbrains-mono";
+
+   Mood: an Orokin reliquary in the Void. Lacquered void-black surfaces,
+   porcelain text, brass hairlines, and a cold lumen-cyan light from within.
+   Semantics: gold = mastered / rare, lumen = leveling / focus / selection,
+   verdant = owned / ready to build, violet = vaulted, ember = error.
+   Every text/background pair below is checked against WCAG 2.1 AA (see DESIGN.md §4).
+   ════════════════════════════════════════════════════════════════════════════ */
+
+@theme static {
+  /* ─────────────── Typography ─────────────── */
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-display: "Oxanium Variable", "Oxanium", "Segoe UI", ui-sans-serif, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, "Cascadia Code", monospace;
+
+  /* Size / line-height / tracking / weight. Desktop density: base is 13.5px.
+     NOTE: these replace Tailwind's default text-xs…text-3xl on purpose. */
+  --text-2xs: 10.5px;
+  --text-2xs--line-height: 14px;
+  --text-2xs--letter-spacing: 0.14em;
+  --text-2xs--font-weight: 600;
+  --text-xs: 11.5px;
+  --text-xs--line-height: 16px;
+  --text-sm: 12.5px;
+  --text-sm--line-height: 18px;
+  --text-base: 13.5px;
+  --text-base--line-height: 20px;
+  --text-md: 15px;
+  --text-md--line-height: 20px;
+  --text-lg: 18px;
+  --text-lg--line-height: 24px;
+  --text-xl: 22px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 28px;
+  --text-2xl--line-height: 32px;
+  --text-3xl: 40px;
+  --text-3xl--line-height: 44px;
+  --text-4xl: 56px;
+  --text-4xl--line-height: 56px;
+
+  --tracking-display: 0.04em;
+  --tracking-wordmark: 0.3em;
+  --tracking-overline: 0.16em;
+
+  /* ─────────────── Raw palette ─────────────── */
+  /* Void: lacquered blue-black surfaces (slight violet cast, never pure grey). */
+  --color-void-950: #06070c;
+  --color-void-900: #0a0c14;
+  --color-void-850: #0f121c;
+  --color-void-800: #141824;
+  --color-void-750: #1a1f2e;
+  --color-void-700: #222839;
+  --color-void-600: #2d3449;
+  --color-void-500: #3e4762;
+  --color-void-400: #566082;
+
+  /* Foreground (text). fg-4 is for disabled content only (exempt from AA). */
+  --color-ink-50: #eef0f6;
+  --color-ink-200: #b3bacb;
+  --color-ink-400: #8a93a9;
+  --color-ink-600: #5d6579;
+
+  /* Porcelain: Orokin ivory. Primary buttons, display headings, the Prime tag. */
+  --color-porcelain-50: #fbf8f1;
+  --color-porcelain-100: #f1ecdf;
+  --color-porcelain-200: #e2dac6;
+  --color-porcelain-300: #c9bea3;
+
+  /* Lumen: the brand light. Focus, selection, links, leveling progress. */
+  --color-lumen-100: #ddfaff;
+  --color-lumen-200: #a9f0fc;
+  --color-lumen-300: #6fe3f6;
+  --color-lumen-400: #36d1ee;
+  --color-lumen-500: #14afd0;
+  --color-lumen-600: #0b84a0;
+  --color-lumen-700: #0b4a5b;
+  --color-lumen-900: #06242d;
+
+  /* Orokin gold: mastered, rare rarity, celebrations. Never for plain actions. */
+  --color-gold-100: #fbf0d2;
+  --color-gold-200: #f4dfa6;
+  --color-gold-300: #ebcb7c;
+  --color-gold-400: #ddb259;
+  --color-gold-500: #bf923a;
+  --color-gold-600: #8c6827;
+  --color-gold-700: #54401a;
+
+  /* Verdant: owned parts, ready to build, success. */
+  --color-verdant-200: #b5f5d0;
+  --color-verdant-300: #7eeab0;
+  --color-verdant-400: #46d990;
+  --color-verdant-500: #22b573;
+  --color-verdant-600: #17845a;
+
+  /* Vault violet: vaulted items and relics. */
+  --color-vault-200: #dad2ff;
+  --color-vault-300: #bdb0fa;
+  --color-vault-400: #9c8cf0;
+  --color-vault-500: #7b69d9;
+
+  /* Ember: errors, destructive. Amber: warnings, stale data. */
+  --color-ember-200: #ffc9c2;
+  --color-ember-300: #ff9e92;
+  --color-ember-400: #ff6f61;
+  --color-ember-500: #e8483b;
+  --color-amber-300: #ffc97a;
+  --color-amber-400: #f7a944;
+  --color-amber-500: #d9862a;
+
+  /* Relic rarity metals. Rare uses the gold scale. */
+  --color-bronze-200: #f0c4a0;
+  --color-bronze-300: #dda073;
+  --color-bronze-400: #c27d4c;
+  --color-bronze-600: #7a4a2a;
+  --color-silver-200: #e6ebf2;
+  --color-silver-300: #c3ccd9;
+  --color-silver-400: #9aa5b7;
+  --color-silver-600: #5d6676;
+
+  /* ─────────────── Semantic roles (use these in components) ─────────────── */
+  /* Surfaces, from the window outward. */
+  --color-surface-0: var(--color-void-950); /* window, title bar */
+  --color-surface-1: var(--color-void-900); /* page canvas */
+  --color-surface-2: var(--color-void-850); /* sunken wells, inputs, drawer body */
+  --color-surface-3: var(--color-void-800); /* cards, panels */
+  --color-surface-4: var(--color-void-750); /* hovered card, popover, menu */
+  --color-surface-5: var(--color-void-700); /* controls on cards, chips */
+
+  /* Text. */
+  --color-fg-1: var(--color-ink-50); /* primary text, 15.5:1 on surface-3 */
+  --color-fg-2: var(--color-ink-200); /* secondary text, 9.1:1 */
+  --color-fg-3: var(--color-ink-400); /* tertiary / meta, 5.8:1 (≥4.77 on every surface) */
+  --color-fg-4: var(--color-ink-600); /* disabled only */
+  --color-fg-on-light: var(--color-void-950); /* text on porcelain / lumen / gold fills */
+
+  /* Lines (hairlines are translucent so they work on every surface). */
+  --color-line-1: rgb(255 255 255 / 0.06);
+  --color-line-2: rgb(255 255 255 / 0.1);
+  --color-line-3: rgb(255 255 255 / 0.16);
+  --color-line-strong: var(--color-void-500);
+  --color-line-brass: rgb(221 178 89 / 0.32);
+
+  /* Interaction. */
+  --color-accent: var(--color-lumen-400);
+  --color-accent-fg: var(--color-lumen-300);
+  --color-accent-strong: var(--color-lumen-500);
+  --color-focus: var(--color-lumen-400);
+
+  /* Mastery state. */
+  --color-mastered: var(--color-gold-400);
+  --color-mastered-fg: var(--color-gold-300);
+  --color-leveling: var(--color-lumen-400);
+  --color-leveling-fg: var(--color-lumen-300);
+  --color-unmastered: #6b7389; /* ring track and dot */
+  --color-unmastered-fg: var(--color-ink-400);
+
+  /* Manual ownership tracking. */
+  --color-owned: var(--color-verdant-400);
+  --color-owned-fg: var(--color-verdant-300);
+  --color-ready: var(--color-verdant-400);
+
+  /* Item tags. */
+  --color-vaulted: var(--color-vault-400);
+  --color-vaulted-fg: var(--color-vault-300);
+  --color-prime: var(--color-porcelain-100);
+
+  /* Relic rarity. */
+  --color-rarity-common: var(--color-bronze-400);
+  --color-rarity-common-fg: var(--color-bronze-300);
+  --color-rarity-uncommon: var(--color-silver-400);
+  --color-rarity-uncommon-fg: var(--color-silver-300);
+  --color-rarity-rare: var(--color-gold-400);
+  --color-rarity-rare-fg: var(--color-gold-300);
+
+  /* Status. */
+  --color-success: var(--color-verdant-400);
+  --color-success-fg: var(--color-verdant-300);
+  --color-warning: var(--color-amber-400);
+  --color-warning-fg: var(--color-amber-300);
+  --color-danger: var(--color-ember-400);
+  --color-danger-fg: var(--color-ember-300);
+  --color-info: var(--color-lumen-400);
+  --color-info-fg: var(--color-lumen-300);
+
+  /* Currencies. */
+  --color-platinum: var(--color-silver-200);
+  --color-credits: var(--color-ink-200);
+
+  /* ─────────────── Radii & chamfers ─────────────── */
+  --radius-xs: 3px;
+  --radius-sm: 5px;
+  --radius-md: 7px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+
+  /* ─────────────── Shadows & glows ─────────────── */
+  --shadow-hairline: inset 0 1px 0 0 rgb(255 255 255 / 0.05);
+  --shadow-card: inset 0 1px 0 0 rgb(255 255 255 / 0.045), 0 10px 28px -18px rgb(0 0 0 / 0.9);
+  --shadow-raised: inset 0 1px 0 0 rgb(255 255 255 / 0.07), 0 22px 44px -22px rgb(0 0 0 / 0.95);
+  --shadow-popover: 0 0 0 1px rgb(255 255 255 / 0.08), 0 24px 60px -16px rgb(0 0 0 / 0.85);
+  --shadow-sheet: -1px 0 0 0 rgb(255 255 255 / 0.07), -40px 0 80px -30px rgb(0 0 0 / 0.9);
+  --shadow-glow-accent: 0 0 0 1px rgb(54 209 238 / 0.45), 0 0 22px -4px rgb(54 209 238 / 0.45);
+  --shadow-glow-mastered: 0 0 0 1px rgb(221 178 89 / 0.4), 0 0 26px -6px rgb(221 178 89 / 0.5);
+  --shadow-glow-owned: 0 0 0 1px rgb(70 217 144 / 0.45), 0 0 22px -6px rgb(70 217 144 / 0.5);
+  --shadow-glow-danger: 0 0 0 1px rgb(255 111 97 / 0.4), 0 0 24px -6px rgb(255 111 97 / 0.4);
+
+  --drop-shadow-art: 0 10px 18px rgb(0 0 0 / 0.55);
+  --drop-shadow-art-lift: 0 16px 26px rgb(0 0 0 / 0.65);
+
+  /* ─────────────── Motion (CSS side; mirror of motion.ts) ─────────────── */
+  --ease-emerge: cubic-bezier(0.16, 1, 0.3, 1); /* entrances (expo out) */
+  --ease-glide: cubic-bezier(0.65, 0, 0.35, 1); /* exits, crossfades */
+  --ease-sharp: cubic-bezier(0.2, 0, 0, 1); /* colour / glow micro-changes */
+  --ease-depart: cubic-bezier(0.5, 0, 0.75, 0); /* things leaving for good */
+
+  /* Spring presets rendered as CSS linear(). Pair each with its --duration-spring-*.
+     Generated from the same stiffness/damping/mass as motion.ts. */
+  --ease-spring-snap: linear(0, 0.0236, 0.0819, 0.1602, 0.2479, 0.338, 0.4255, 0.5076, 0.5825, 0.6495, 0.7083, 0.7594, 0.8031, 0.8401, 0.8711, 0.8969, 0.9182, 0.9356, 0.9497, 0.9611, 0.9702, 0.9774, 0.9831, 0.9875, 0.9909, 0.9935, 0.9955, 0.997, 1);
+  --ease-spring-ui: linear(0, 0.0291, 0.0989, 0.1896, 0.288, 0.3859, 0.4782, 0.5622, 0.6365, 0.7011, 0.7563, 0.8028, 0.8416, 0.8736, 0.8998, 0.921, 0.9381, 0.9518, 0.9627, 0.9713, 0.978, 0.9833, 0.9874, 0.9905, 0.993, 0.9948, 0.9962, 0.9973, 1);
+  --ease-spring-pop: linear(0, 0.0603, 0.2122, 0.4133, 0.6275, 0.8266, 0.9919, 1.1135, 1.1893, 1.223, 1.2219, 1.1958, 1.1542, 1.1062, 1.0589, 1.0177, 0.9855, 0.9637, 0.9519, 0.9488, 0.9525, 0.9605, 0.971, 0.9819, 0.992, 1.0003, 1.0063, 1.0099, 1.0115, 1.0113, 1.0098, 1.0077, 1.0052, 1.0028, 1.0007, 0.9991, 0.9981, 0.9975, 0.9974, 0.9976, 1);
+  --ease-spring-sheet: linear(0, 0.0479, 0.1521, 0.2741, 0.3942, 0.5032, 0.5975, 0.6769, 0.7422, 0.7954, 0.8382, 0.8724, 0.8996, 0.9211, 0.9381, 0.9515, 0.962, 0.9703, 0.9767, 0.9818, 0.9858, 0.9889, 0.9913, 0.9932, 0.9947, 0.9959, 0.9968, 0.9975, 1);
+  --ease-spring-soft: linear(0, 0.0354, 0.1204, 0.2302, 0.3481, 0.4633, 0.5692, 0.6625, 0.742, 0.8077, 0.8607, 0.9023, 0.9343, 0.9583, 0.9758, 0.9881, 0.9964, 1.0018, 1.005, 1.0066, 1.0072, 1.007, 1.0065, 1.0057, 1.0049, 1.0041, 1.0033, 1.0026, 1);
+
+  --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-sheen: sheen 2.4s var(--ease-glide) infinite;
+  --animate-spin-sync: spin 0.9s linear infinite;
+  --animate-breathe: breathe 3.2s ease-in-out infinite;
+  --animate-ping-ring: ping-ring 0.52s var(--ease-emerge) both;
+  --animate-forge-sweep: forge-sweep 0.95s var(--ease-glide) both;
+  --animate-scan: scan 2.2s var(--ease-glide) infinite;
+  --animate-orbit: orbit 14s linear infinite;
+  --animate-rays: rays 24s linear infinite;
+  --animate-drift: drift 40s ease-in-out infinite alternate;
+}
+
+/* Extra variables that are not utilities. */
+:root {
+  /* Durations (ms values mirror motion.ts `duration`). */
+  --duration-instant: 90ms;
+  --duration-fast: 160ms;
+  --duration-base: 240ms;
+  --duration-slow: 380ms;
+  --duration-slower: 600ms;
+  --duration-spring-snap: 214ms;
+  --duration-spring-ui: 307ms;
+  --duration-spring-pop: 393ms;
+  --duration-spring-sheet: 519ms;
+  --duration-spring-soft: 620ms;
+
+  /* Chamfer sizes (cut corner, see @utility chamfer-*). */
+  --chamfer-sm: 9px; /* chips */
+  --chamfer-md: 16px; /* cards, rows */
+  --chamfer-lg: 22px; /* summary band, modal, onboarding */
+
+  /* Layout. */
+  --titlebar-h: 52px;
+  --page-pad-x: 24px; /* 32px ≥1600, 40px ≥1920, see DESIGN.md §8 */
+  --drawer-w: 440px; /* 480px ≥1600, 520px ≥1920 */
+  --card-h: 244px; /* gallery density, fixed per breakpoint (virtualizer row = card-h + grid-gap) */
+  --card-art-h: 96px;
+  --card-h-compact: 76px;
+  --card-min-w: 272px; /* → 4 / 5 / 6 columns at 1280 / 1600 / 1920 */
+  --card-min-w-compact: 380px;
+  --grid-gap: 16px;
+  --grid-gap-compact: 8px;
+  --row-h-helper: 72px;
+  --row-act-w: 84px; /* Mastery Helper action column: icon-only <1600 */
+  --search-w: 240px;
+  --content-max: 1520px; /* Mastery Helper content cap */
+
+  color-scheme: dark;
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --page-pad-x: 32px;
+    --drawer-w: 480px;
+    --row-act-w: 252px; /* labels visible */
+    --search-w: 300px;
+  }
+}
+@media (min-width: 1920px) {
+  :root {
+    --page-pad-x: 40px;
+    --drawer-w: 520px;
+    --card-h: 264px;
+    --card-art-h: 116px;
+    --search-w: 340px;
+  }
+}
+
+/* ─────────────── Keyframes ─────────────── */
+@keyframes shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+@keyframes sheen {
+  0% { transform: translateX(-130%) skewX(-20deg); }
+  60%, 100% { transform: translateX(330%) skewX(-20deg); }
+}
+@keyframes breathe {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+@keyframes ping-ring {
+  from { transform: scale(0.85); opacity: 0.9; }
+  to { transform: scale(1.75); opacity: 0; }
+}
+/* A bright arc travels once around a card border (ready-to-build moment).
+   Needs @property so the conic gradient angle can animate. */
+@property --sweep {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes forge-sweep {
+  0% { --sweep: 0deg; opacity: 0; }
+  12% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { --sweep: 360deg; opacity: 0; }
+}
+@keyframes scan {
+  0% { transform: translateY(-100%); opacity: 0; }
+  15%, 85% { opacity: 1; }
+  100% { transform: translateY(100%); opacity: 0; }
+}
+@keyframes orbit {
+  to { transform: rotate(360deg); }
+}
+@keyframes rays {
+  to { transform: rotate(360deg); }
+}
+@keyframes drift {
+  from { transform: translate3d(-2%, -1%, 0) scale(1); }
+  to { transform: translate3d(2%, 1.5%, 0) scale(1.06); }
+}
+
+/* ─────────────── Base ─────────────── */
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  html {
+    background: var(--color-surface-0);
+  }
+  body {
+    margin: 0;
+    overflow: hidden;
+    font-family: var(--font-sans);
+    font-size: var(--text-base);
+    line-height: var(--text-base--line-height);
+    font-feature-settings: "cv11", "ss01", "ss03"; /* Inter: open digits, single-storey a */
+    color: var(--color-fg-1);
+    background: var(--color-surface-1);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    user-select: none;
+  }
+  input,
+  textarea,
+  .selectable {
+    user-select: text;
+  }
+  ::selection {
+    background: rgb(54 209 238 / 0.32);
+    color: var(--color-fg-1);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(255 255 255 / 0.14) transparent;
+  }
+}
+
+/* ─────────────── Utilities ─────────────── */
+
+/* Tabular figures for every counter, price and rank. (Oxanium's default digits
+   are already fixed-width; Inter needs tnum.) */
+@utility nums {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum", "cv11";
+}
+
+/* The reliquary cut: one bevelled corner, the rest softly rounded.
+   Native `corner-shape` keeps borders, outlines and box-shadows intact
+   (Chromium ≥139; WebView2 evergreen is fine). Falls back to plain rounding. */
+@utility chamfer-sm {
+  border-radius: var(--radius-sm) var(--chamfer-sm) var(--radius-sm) var(--radius-sm);
+  corner-shape: round bevel round round;
+}
+@utility chamfer-md {
+  border-radius: var(--radius-md) var(--chamfer-md) var(--radius-md) var(--radius-md);
+  corner-shape: round bevel round round;
+}
+@utility chamfer-lg {
+  border-radius: var(--radius-lg) var(--chamfer-lg) var(--radius-lg) var(--chamfer-lg);
+  corner-shape: round bevel round bevel;
+}
+/* Fully bevelled octagon-ish badge (MR seal, rank pips). */
+@utility chamfer-all {
+  border-radius: 30%;
+  corner-shape: bevel;
+}
+
+/* Card / panel surface. */
+@utility surface-card {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.035), rgb(255 255 255 / 0) 42%),
+    var(--color-surface-3);
+  border: 1px solid var(--color-line-1);
+  box-shadow: var(--shadow-card);
+}
+@utility surface-raised {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0) 50%),
+    var(--color-surface-4);
+  border: 1px solid var(--color-line-2);
+  box-shadow: var(--shadow-raised);
+}
+/* Frosted chrome for the title bar and floating toolbars. */
+@utility surface-chrome {
+  background: rgb(6 7 12 / 0.72);
+  backdrop-filter: blur(18px) saturate(140%);
+  border-bottom: 1px solid var(--color-line-1);
+}
+
+/* Brass hairline divider with a centred lozenge ornament. */
+@utility rule-ornate {
+  height: 9px;
+  background:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='9' viewBox='0 0 18 9'><path d='M9 0.5 L13 4.5 L9 8.5 L5 4.5 Z' fill='none' stroke='%23ddb259' stroke-opacity='.7'/><circle cx='9' cy='4.5' r='1.2' fill='%23ddb259'/></svg>")
+      center / 18px 9px no-repeat,
+    linear-gradient(90deg, transparent, rgb(221 178 89 / 0.35) 30%, transparent 46%, transparent 54%, rgb(221 178 89 / 0.35) 70%, transparent)
+      center / 100% 1px no-repeat;
+}
+
+/* Gradient text. */
+@utility text-porcelain {
+  background: linear-gradient(180deg, #ffffff 0%, var(--color-porcelain-100) 55%, var(--color-porcelain-300) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@utility text-gilded {
+  background: linear-gradient(180deg, var(--color-gold-100) 0%, var(--color-gold-300) 50%, var(--color-gold-500) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Skeleton placeholder. `background-attachment: fixed` makes every skeleton on screen
+   share ONE sweep across the viewport instead of each block shimmering on its own. */
+@utility skeleton {
+  background-color: rgb(255 255 255 / 0.045);
+  background-image: linear-gradient(
+    100deg,
+    rgb(255 255 255 / 0) 30%,
+    rgb(255 255 255 / 0.075) 50%,
+    rgb(255 255 255 / 0) 70%
+  );
+  background-size: 200vw 100%;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
+  animation: var(--animate-shimmer);
+  border-radius: var(--radius-sm);
+}
+
+/* Faint lattice behind page headers and the item hero. */
+@utility lattice {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.028) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.028) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(ellipse at 50% 0%, #000 0%, transparent 70%);
+}
+
+/* Window chrome helpers (Tauri). */
+@utility no-drag {
+  -webkit-app-region: no-drag;
+}
+
+/* Static film grain overlay (place once, fixed, pointer-events-none). */
+@utility grain {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  opacity: 0.035;
+  mix-blend-mode: overlay;
+}
+
+/* ─────────────── Reduced motion ─────────────── */
+/* Belt and braces: <MotionConfig reducedMotion="user"> handles motion/react; this
+   handles CSS. The app also sets [data-motion="reduced"] from Settings › Reduce motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}

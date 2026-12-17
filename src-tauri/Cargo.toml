@@ -1,0 +1,42 @@
+[package]
+name = "reliquary"
+version = "0.1.0"
+description = "Reliquary: an ad-free Warframe companion (Foundry + Mastery Helper)"
+edition = "2024"
+license = "MIT"
+default-run = "reliquary"
+
+[lib]
+name = "reliquary_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "reliquary"
+path = "src/main.rs"
+
+# Builds the same catalog the app builds, as a file. Used for the browser preview
+# (`pnpm dev` without Tauri) and for checking the data transform.
+[[bin]]
+name = "export-catalog"
+path = "src/bin/export_catalog.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "~2.12", features = [] }
+tauri-plugin-opener = "2"
+thiserror = "2"
+ureq = { version = "3.5", features = ["json"] }
+
+[profile.release]
+codegen-units = 1
+lto = "thin"
+opt-level = 3
+strip = true
+panic = "abort"
+
+[profile.dev.package."*"]
+opt-level = 2

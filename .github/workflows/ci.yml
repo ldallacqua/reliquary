@@ -42,8 +42,11 @@ jobs:
           components: clippy
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: src-tauri
-      # The Rust crate embeds the built front end (tauri.conf.json, frontendDist).
+          workspaces: |
+            src-tauri
+            installer
+      # The app embeds the built front end (tauri.conf.json, frontendDist); the installer inlines
+      # the fonts from node_modules. Without RELIQUARY_APP_EXE it carries no app: tests only.
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - run: pnpm test:rust

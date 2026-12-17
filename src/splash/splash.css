@@ -1,5 +1,5 @@
 /* The splash (splash.html): 320 x 360, the installer's window drawn again by the app.
-   Positions match src-tauri/installer/installer.nsi: the mark at 112,102 (96 square), the line at
+   Positions match the installer's update window (installer/ui/index.html, .compact): the mark at 112,102 (96 square), the line at
    226, the bar at 80,253 (160 x 4). Colors are design/DESIGN.md's (void-900, fg-3, gold-400). */
 
 * { box-sizing: border-box; }
@@ -47,7 +47,7 @@ body {
   50% { opacity: 1; transform: scale(1.04); }
 }
 
-/* The installer's line, exactly (installer.nsi: Cascadia Mono, 8 pt, regular, no tracking): an
+/* The installer's line, exactly (Cascadia Mono, 8 pt, regular, no tracking): an
    update passes from this window to the installer's and back, and the line must not jump. */
 .status {
   position: absolute;

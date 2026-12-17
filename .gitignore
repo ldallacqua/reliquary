@@ -3,6 +3,7 @@ dist/
 .cache/
 mock/catalog.json
 src-tauri/target/
+installer/target/
 src-tauri/gen/
 review/shots/
 *.log

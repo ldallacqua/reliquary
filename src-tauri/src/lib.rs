@@ -25,6 +25,8 @@ use crate::{
 
 /// How long the main window may take to say its first screen is drawn before it is shown anyway.
 const SHOW_AT_MOST: Duration = Duration::from_secs(10);
+/// The same for the splash: it shows once drawn, never as an empty frame.
+const SPLASH_AT_MOST: Duration = Duration::from_millis(1500);
 
 pub struct AppState {
     data_dir: PathBuf,
@@ -124,6 +126,16 @@ async fn start(app: AppHandle, on_step: Channel<Step>) -> Result<(), String> {
     open_main(&app).map_err(|error| error.to_string())
 }
 
+/// Asked by the splash once its first frame is drawn. It was made hidden so that it never shows
+/// empty: after an update, the installer's window stays up until this one is on screen, in the
+/// same place, and the hand-off must not blink.
+#[tauri::command]
+fn splash_ready(window: WebviewWindow) {
+    if window.label() == "splash" && !window.is_visible().unwrap_or(true) {
+        let _ = window.show();
+    }
+}
+
 /// Asked by the main window once its first screen is drawn: it comes forward and the splash goes.
 #[tauri::command]
 fn app_ready(window: WebviewWindow) {
@@ -158,8 +170,14 @@ fn open_splash(app: &AppHandle) -> tauri::Result<()> {
         .shadow(false)
         .background_color(tauri::window::Color(10, 12, 20, 255))
         .center()
+        .visible(false)
         .build()?;
     round_corners(&splash);
+    // A splash slow to draw is shown anyway (a closed one is left alone).
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(SPLASH_AT_MOST).await;
+        splash_ready(splash);
+    });
     Ok(())
 }
 
@@ -269,6 +287,7 @@ pub fn run() {
             userdata_load,
             userdata_save,
             start,
+            splash_ready,
             app_ready,
             update_ready,
             update_install,

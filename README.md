@@ -21,7 +21,7 @@ Needs Node 22+, pnpm 10, Rust (stable) and the Visual Studio C++ build tools.
 ```powershell
 pnpm install
 pnpm app:dev        # desktop app with hot reload
-pnpm app:build      # installer in src-tauri/target/release/bundle/nsis
+pnpm app:build      # installer in release/
 ```
 
 If the build fails with path-length errors, point Cargo at a short folder:

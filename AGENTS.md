@@ -63,11 +63,11 @@ Read first, in this order:
 | `pnpm dev` | The UI in a browser at http://localhost:1430, on the mock backend (`src/lib/mock.ts`). Run `pnpm mock:catalog` once first |
 | `pnpm mock:catalog` | Downloads the WFCD dataset into `.cache/wfcd` (once) and writes `mock/catalog.json` for the browser preview |
 | `pnpm app:dev` | The desktop app with hot reload. Needs Rust (stable, MSVC) and Visual Studio's C++ build tools |
-| `pnpm app:build` | A local installer, unsigned for updates: `…/release/bundle/nsis/Reliquary_<version>_x64-setup.exe` |
+| `pnpm app:build` | A local installer, unsigned for updates: `release/Reliquary_<version>_x64-setup.exe` |
 | `pnpm release` | Builds, signs and publishes the version in `src-tauri/tauri.conf.json` as a GitHub release, which every installed app picks up |
 | `pnpm typecheck` | TypeScript |
 | `pnpm test` | Front-end unit tests (Vitest) |
-| `pnpm test:rust` | Rust unit tests: catalog transform, profile parsing and ID checks, update steps |
+| `pnpm test:rust` | Rust unit tests: catalog transform, profile parsing and ID checks, update steps, the installer's arguments and paths |
 | `pnpm check` | Everything CI checks: types, both test suites, clippy |
 | `node scripts/review-shots.mjs [out] [filter]` | Screenshots of every screen state at the three sizes in both languages, for the UI review. Needs `pnpm dev` running |
 
@@ -85,14 +85,14 @@ Rust build fails with a path error, point Cargo at a short folder before buildin
 | `src-tauri/src/images.rs` | The `wfimg://` protocol: item art from WFCD, cached on disk |
 | `src-tauri/src/lib.rs` | Commands the UI calls, app state, plugins, the splash and the main window |
 | `src-tauri/src/updates.rs` | Updates: installed at a start from the splash, or downloaded while the app runs and offered in the title bar |
-| `src-tauri/installer/installer.nsi` | The installer: Tauri's template, made into a one-step branded window ([docs/desktop.md](docs/desktop.md#the-installer)) |
+| `installer/` | The installer, Reliquary's own (Rust + WebView2, not NSIS): it carries the app, and its page is `installer/ui/index.html` ([docs/desktop.md](docs/desktop.md#the-installer)) |
 | `src/lib/` | Logic without UI: mastery math, Foundry filters, the helper's strategies, i18n, stores, the backend bridge (`backend.ts`) and its browser mock (`mock.ts`) |
 | `src/components/`, `src/views/` | The UI: title bar, cards, drawer, settings; Foundry, Mastery, Onboarding |
 | `src/styles/` | `tokens.css` (design tokens), `app.css` (components), `extra.css` (additions). Tailwind 4 is loaded too |
 | `design/` | The design spec, tokens, motion presets, copy, and the HTML prototype the UI was built from |
 | `mock/` | `profile.json`, a sample profile with a made-up name. `catalog.json` is generated, not committed |
-| `splash.html`, `src/splash/` | The splash every start opens with, drawn like the installer ([docs/desktop.md](docs/desktop.md#starting)) |
-| `scripts/` | The review screenshots (`review-shots.mjs`) and the release (`release.mjs`) |
+| `splash.html`, `src/splash/` | The splash every start opens with; the installer's update window is its double ([docs/desktop.md](docs/desktop.md#starting)) |
+| `scripts/` | The review screenshots (`review-shots.mjs`), the installer build (`build-installer.mjs`) and the release (`release.mjs`) |
 
 ## How it works
 
@@ -131,9 +131,10 @@ Rust build fails with a path error, point Cargo at a short folder before buildin
   release build, which switches off `'unsafe-inline'`. `style-src` is kept as written
   (`dangerousDisableAssetCspModification`) because motion's page transitions inject a `<style>`.
   Check a release build's console after touching the policy.
-- **The installer template follows the Tauri CLI.** `src-tauri/installer/installer.nsi` is Tauri's
-  template with marked changes. When the CLI is upgraded, start from its new template and make the
-  same changes ([docs/desktop.md](docs/desktop.md#the-installer)).
+- **The installer carries the app, built first.** `cargo build` in `installer/` without
+  `RELIQUARY_APP_EXE` makes an installer with no app in it, which is fine for tests and clippy only.
+  Make real ones with `pnpm app:build`. Its page copies the design tokens and the splash's layout:
+  a change to `src/styles/tokens.css` or to the splash is made there too.
 - **Prices are fetched one at a time**, through a queue (`usePriceQueue.ts`), to stay well inside
   warframe.market's limits. Don't parallelize them.
 

@@ -1,0 +1,44 @@
+[package]
+name = "reliquary-setup"
+# The version shipped is the app's (src-tauri/tauri.conf.json), read by build.rs.
+version = "0.0.0"
+description = "Reliquary's installer, updater target and uninstaller"
+edition = "2024"
+publish = false
+build = "build.rs"
+
+[[bin]]
+name = "reliquary-setup"
+path = "src/main.rs"
+
+[dependencies]
+rfd = { version = "0.18", default-features = false }
+serde_json = "1"
+tao = "0.37"
+wry = "0.57"
+zstd = { version = "0.13", default-features = false }
+winreg = "0.56"
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Globalization",
+  "Win32_Graphics_Dwm",
+  "Win32_Graphics_Gdi",
+  "Win32_System_Com",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_SystemInformation",
+  "Win32_System_Threading",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+serde_json = "1"
+winresource = "0.1"
+zstd = { version = "0.13", default-features = false }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

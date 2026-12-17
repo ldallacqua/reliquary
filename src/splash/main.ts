@@ -110,6 +110,13 @@ function preview(): boolean {
   return true;
 }
 
+/** Shows this window once its first frame is drawn (it is made hidden; see splash_ready). */
+async function reveal() {
+  await document.fonts.ready.catch(() => undefined);
+  await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  await invoke("splash_ready").catch(() => undefined);
+}
+
 async function main() {
   if (preview()) return;
   const lang = await language();
@@ -122,6 +129,7 @@ async function main() {
   getVersion()
     .then((v) => ($("version").textContent = `v${v}`))
     .catch(() => {});
+  void reveal();
   await start();
 }
 

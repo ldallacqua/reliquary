@@ -10,6 +10,9 @@
 // fields agree, and that version is newer than every release. The signing key is read from
 // TAURI_SIGNING_PRIVATE_KEY_PATH (or TAURI_SIGNING_PRIVATE_KEY) in the environment or .env.local,
 // else from ~/.tauri/reliquary.key. It is never printed.
+//
+// The installer is Reliquary's own (installer/, built by scripts/build-installer.mjs); the same
+// file installs from the release page and updates installed apps, signed here for the updater.
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, createPublicKey, verify } from "node:crypto";
@@ -17,6 +20,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildInstaller } from "./build-installer.mjs";
 
 const REPO = "ldallacqua/reliquary";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -41,7 +45,7 @@ function tryRun(cmd, cmdArgs) {
 }
 /** Runs pnpm, which is a .cmd on Windows and needs the shell; its arguments have no spaces. */
 function pnpm(pnpmArgs, env = process.env) {
-  return spawnSync("pnpm", pnpmArgs, { cwd: root, stdio: "inherit", shell: process.platform === "win32", env }).status === 0;
+  return spawnSync(`pnpm ${pnpmArgs.join(" ")}`, { cwd: root, stdio: "inherit", shell: true, env }).status === 0;
 }
 function newer(a, b) {
   const pa = a.split(".").map(Number);
@@ -108,19 +112,26 @@ step("signing key found");
 // ---- 5. Checks, then the signed build ----
 step("pnpm check");
 if (!pnpm(["check"])) fail("pnpm check failed.");
-step("building the installer and its signature");
-// The release build alone makes the updater's signature: a file, not JSON on a command line.
-mkdirSync(join(root, "release"), { recursive: true });
-const signedConf = join(root, "release", "tauri.release.json");
-writeFileSync(signedConf, JSON.stringify({ bundle: { createUpdaterArtifacts: true } }));
-const env = { ...process.env, TAURI_SIGNING_PRIVATE_KEY: key, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: password };
-if (!pnpm(["tauri", "build", "--config", "release/tauri.release.json"], env)) fail("The build failed.");
-
-const target = process.env.CARGO_TARGET_DIR ? resolve(process.env.CARGO_TARGET_DIR) : join(root, "src-tauri", "target");
-const installerName = `Reliquary_${version}_x64-setup.exe`;
-const installer = join(target, "release", "bundle", "nsis", installerName);
+let built;
+try {
+  built = buildInstaller({ log: step });
+} catch (e) {
+  fail(e.message);
+}
+const { name: installerName, path: installer } = built;
+step("signing the installer for the updater");
+// The key goes through the environment, never the command line; the CLI binds the version into
+// the signature's trusted comment, as `tauri build` does. stdout (the signature) isn't needed.
+const signEnv = { ...process.env, TAURI_SIGNING_PRIVATE_KEY: key, TAURI_SIGNING_PRIVATE_KEY_PASSWORD: password };
+delete signEnv.TAURI_SIGNING_PRIVATE_KEY_PATH; // the key itself is given; the CLI refuses both
+const signed = spawnSync(process.execPath, [join(root, "node_modules", "@tauri-apps", "cli", "tauri.js"), "signer", "sign", "--app-version", version, installer], {
+  cwd: root,
+  stdio: ["ignore", "ignore", "inherit"],
+  env: signEnv,
+  timeout: 120_000, // never left waiting on a password prompt
+});
 const sigFile = `${installer}.sig`;
-if (!existsSync(installer) || !existsSync(sigFile)) fail(`The build did not leave ${installerName} and its .sig in ${dirname(installer)}.`);
+if (signed.status !== 0 || !existsSync(sigFile)) fail("Signing the installer failed.");
 
 // ---- 6. The signature: made by the key whose public half the app trusts ----
 const signature = readFileSync(sigFile, "utf8").trim();

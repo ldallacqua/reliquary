@@ -18,6 +18,13 @@ const sizes = [
   [1920, 1080],
 ];
 const langs = ["en", "pt-BR"];
+
+/** Opens "Where do I find it?" under the account ID field and brings it into view. */
+async function openHowTo(page) {
+  await page.locator(".howto summary").first().click();
+  await page.locator(".howto .btn").first().scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
+}
 const scenarios = [
   { name: "foundry", q: "view=foundry" },
   { name: "foundry-midgame", q: "view=foundry&scenario=midgame" },
@@ -32,11 +39,13 @@ const scenarios = [
   { name: "mastery-no-profile", q: "view=mastery&scenario=skipped" },
   { name: "onboarding", q: "scenario=fresh" },
   { name: "onboarding-no-log", q: "scenario=empty-log" },
+  { name: "onboarding-howto", q: "scenario=fresh", before: openHowTo },
   { name: "sync-error", q: "scenario=sync-error&view=mastery", wait: 3500 },
   { name: "catalog-error", q: "scenario=catalog-error" },
   { name: "loading", q: "scenario=loading" },
   { name: "all-mastered", q: "scenario=all-mastered&view=mastery", wait: 2600 },
   { name: "settings", q: "settings=1" },
+  { name: "settings-howto", q: "settings=1", before: openHowTo },
   ...[
     ["installer-new", "state=new"],
     ["installer-new-bad-folder", "state=new&bad=1"],
@@ -72,6 +81,7 @@ for (const s of scenarios.filter((s) => s.name.includes(filter))) {
       }
       await page.goto(`${BASE}${s.page ?? ""}?${s.q}&lang=${lang}`, { waitUntil: "networkidle" }).catch(() => {});
       await page.waitForTimeout(s.wait ?? (s.name === "loading" ? 600 : 1800));
+      if (s.before) await s.before(page);
       const file = join(out, `${s.name}.${lang}.${w}x${h}.png`);
       await page.screenshot({ path: file });
       await page.close();

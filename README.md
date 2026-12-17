@@ -32,8 +32,8 @@ $env:CARGO_TARGET_DIR = "C:\rq-target"
 
 ## First run
 
-1. Sign in at warframe.com, then open `https://www.warframe.com/api/user-data` in the same browser and copy your 24-character account ID.
-2. Paste it in Reliquary and pick your platform. The profile loads in a second or two.
+1. Sign in at warframe.com in your browser. Press `F12`, open Application (Storage in Firefox) → Cookies → www.warframe.com, and copy the value of the `user-info` cookie. Don't share it, or any other warframe.com cookie: some keep you signed in.
+2. Paste it in Reliquary, which keeps only the 24-character account ID from it, and pick your platform. The profile loads in a second or two.
 3. Mark parts as you get them: click a part on a card to cycle it (0 → owned), or open the item for bulk actions.
 
 Profile refreshes are rate-limited on purpose (2 min after a success, 15 min after a failure), because Warframe's profile service throttles by IP.

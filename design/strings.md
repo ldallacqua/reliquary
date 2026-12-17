@@ -320,7 +320,7 @@ Part names (`part.*`):
 | `set.autoD` | Reads Warframe's EE.log on this PC. | Lê o EE.log do Warframe neste PC. |
 | `set.autoOk` | Account found · Nyxveil | Conta encontrada · Nyxveil |
 | `set.manual` | Account ID | ID da conta |
-| `set.manualD` | Use a 24-character account ID instead. | Use um ID de conta de 24 caracteres. |
+| `set.manualD` | 24 letters and numbers. Pasting the whole user-info cookie works too. | 24 letras e números. Colar o cookie user-info inteiro também funciona. |
 | `set.data` | Data | Dados |
 | `set.refresh` | Refresh profile | Atualizar perfil |
 | `set.refreshD` | Mastery comes from Warframe's public profile. | A maestria vem do perfil público do Warframe. |

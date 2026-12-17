@@ -1,11 +1,13 @@
 // First run: find the log (for a friendly name), take the account ID, load the public profile.
-// Warframe stopped writing the account ID to EE.log, so step 2 asks for it once.
+// Warframe stopped writing the account ID to EE.log, so step 2 asks for it once: the player pastes
+// it, or the whole user-info cookie it comes from (src/lib/accountId.ts).
 
-import { Check, ClipboardPaste, ExternalLink, FolderSearch, KeyRound, Loader2, ShieldCheck, UserRoundSearch } from "lucide-react";
+import { Check, ClipboardPaste, FolderSearch, KeyRound, Loader2, ShieldCheck, UserRoundSearch } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
+import { AccountIdHowTo } from "@/components/AccountIdHowTo";
 import { BrandMark, Seal } from "@/components/primitives";
-import { openExternal } from "@/lib/backend";
+import { accountIdInput, isAccountId } from "@/lib/accountId";
 import { useI18n } from "@/lib/i18n";
 import { mrLabel } from "@/lib/mastery";
 import { ease } from "@/lib/motion";
@@ -23,8 +25,6 @@ const PLATFORMS: [Platform, string][] = [
   ["switch", "Switch"],
 ];
 
-const isId = (s: string) => /^[0-9a-f]{24}$/i.test(s.trim());
-
 type StepState = "wait" | "run" | "ok" | "fail";
 
 export function Onboarding() {
@@ -39,7 +39,7 @@ export function Onboarding() {
   const [raw, setRaw] = useState("");
 
   const s1: StepState = hint.isPending ? "run" : hint.data?.logFound ? "ok" : "fail";
-  const valid = isId(id);
+  const valid = isAccountId(id);
   const s2: StepState = loaded || valid ? "ok" : touched && id ? "fail" : "run";
   const s3: StepState = loaded ? "ok" : sync.status === "syncing" ? "run" : sync.status === "error" ? "fail" : valid ? "run" : "wait";
 
@@ -103,10 +103,9 @@ export function Onboarding() {
                         placeholder={t("onb.idPh")}
                         spellCheck={false}
                         autoComplete="off"
-                        maxLength={40}
                         aria-label={t("set.manual")}
                         aria-invalid={touched && !!id && !valid}
-                        onChange={(e) => setId(e.target.value.replace(/\s/g, ""))}
+                        onChange={(e) => setId(accountIdInput(e.target.value))}
                         onBlur={() => setTouched(true)}
                         onKeyDown={(e) => e.key === "Enter" && valid && void load()}
                       />
@@ -119,14 +118,7 @@ export function Onboarding() {
                       </div>
                     </div>
                     {touched && id && !valid && <div className="field-err">{t("err.code.invalid-id")}</div>}
-                    <details className="howto">
-                      <summary>{t("onb.howTo")}</summary>
-                      <p>{t("onb.howTo.b")}</p>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => void openExternal("https://www.warframe.com/")}>
-                        {t("onb.openSite")}
-                        <ExternalLink className="i i-xs" />
-                      </button>
-                    </details>
+                    <AccountIdHowTo />
                   </div>
                 </>
               )}

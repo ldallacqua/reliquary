@@ -4,6 +4,8 @@ import { Check, Loader2, RefreshCw, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { AccountIdHowTo } from "@/components/AccountIdHowTo";
+import { accountIdInput, isAccountId } from "@/lib/accountId";
 import { useAppData } from "@/lib/data";
 import { useI18n, type StringKey } from "@/lib/i18n";
 import { mrLabel } from "@/lib/mastery";
@@ -39,7 +41,7 @@ function Modal() {
   // The saved ID can arrive after the dialog mounts (settings opened at launch, or set by onboarding).
   useEffect(() => setId(user.accountId ?? ""), [user.accountId]);
   const [confirm, setConfirm] = useState<"idle" | "armed" | "done">("idle");
-  const valid = /^[0-9a-f]{24}$/i.test(id.trim());
+  const valid = isAccountId(id);
   const wait = cooldown.data ?? 0;
 
   useEffect(() => {
@@ -118,9 +120,10 @@ function Modal() {
                   autoComplete="off"
                   aria-label={t("set.manual")}
                   aria-invalid={!!id && !valid}
-                  onChange={(e) => setId(e.target.value.replace(/\s/g, ""))}
+                  onChange={(e) => setId(accountIdInput(e.target.value))}
                 />
                 {id && !valid && <div className="field-err">{t("err.code.invalid-id")}</div>}
+                <AccountIdHowTo />
               </div>
             </div>
             <div className="set-row">

@@ -121,3 +121,10 @@ textarea.field { height: auto; padding: 8px 10px; resize: vertical; line-height:
 .update-pop .up-fail { margin: 10px 0 0; padding: 8px 10px; border-radius: 6px; font-size: 12px; line-height: 17px; color: #ffc9c2; background: rgb(255 111 97 / .1); border: 1px solid rgb(255 111 97 / .3); }
 .update-pop .up-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .update-pop .btn:disabled { opacity: .7; cursor: progress; }
+
+/* "Where do I find it?" (AccountIdHowTo): numbered steps, then a warning about cookies. */
+.howto ol { margin: 8px 0 0; padding-left: 18px; list-style: decimal; display: grid; gap: 4px; font-size: 12px; line-height: 18px; color: var(--fg-2); }
+.howto li::marker { color: var(--fg-3); font-family: var(--font-mono); font-size: 11px; }
+.howto code { font-family: var(--font-mono); font-size: 11.5px; color: var(--fg-1); background: var(--void-750); border: 1px solid var(--line-1); border-radius: 4px; padding: 0 4px; }
+.howto .howto-warn { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; font-size: 12px; line-height: 18px; color: var(--gold-300); }
+.howto .howto-warn .i { flex: none; margin-top: 3px; }

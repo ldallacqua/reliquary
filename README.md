@@ -3,10 +3,18 @@
 A personal Warframe companion for Windows: a **Foundry** that tracks the parts you own, and a **Mastery Helper** that tells you what to build next. No ads, no account, no overlay.
 
 - **Mastery** comes from your public Warframe profile (the same data the in-game profile screen shows).
-- **Parts** are marked by you. Warframe doesn't share your inventory, and Reliquary never reads game memory or network traffic. Your marks stay on this PC.
+- **Parts** are marked by you. Warframe doesn't share your inventory. Your marks stay on this PC.
 - **Item data** comes from the community [WFCD warframe-items](https://github.com/WFCD/warframe-items) dataset; **prices** from [warframe.market](https://warframe.market).
 
 Reliquary isn't affiliated with Digital Extremes.
+
+## Read-only, always
+
+**Reliquary is not a cheat. It never writes to the game:** not to its memory, not to its files. It doesn't inject code, automate input, draw over the game or read network traffic.
+
+A prototype in the source code, not yet part of the app, reads your inventory from the running game so that parts can mark themselves. It opens the game with read rights only, so Windows itself refuses a write, and it takes item types and amounts, never your account ID, name or login. An automated test fails if a way to write is ever added.
+
+Read-only doesn't mean risk-free. [Warframe's EULA](https://www.warframe.com/eula) forbids unauthorized programs that collect information about the game, and Digital Extremes hasn't approved Reliquary. If this reaches the app, it will be off until you turn it on.
 
 ## Install
 

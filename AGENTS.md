@@ -22,10 +22,18 @@ Read first, in this order:
 
 ## Rules that are not negotiable
 
-1. **Never touch the game.** No reading of the game's memory or network traffic, no injection, no
-   overlay, no changes to its files. Those break Warframe's terms and can get the account banned.
-   Reliquary reads two things only: the public profile service, and the game's own log (`EE.log`),
-   read-only, for the last display name.
+1. **Read only. Never write to the game.** Reliquary is not a cheat and never becomes one: no writing
+   to the game's memory or files, no injection, no overlay, no automated input, no reading of network
+   traffic. It reads three things: the public profile service; the game's own log (`EE.log`), for the
+   last display name; and, in `src-tauri/src/inventory.rs` alone, the inventory in the game's memory.
+   That last one has its own limits:
+   - The process is opened with read rights only. A test fails if a way to write appears.
+   - It takes item types and amounts. Never the account ID, the name or a login token, and it never
+     calls the game's servers.
+   - It is off until the player turns it on, after a plain warning that Warframe's terms forbid
+     unauthorized programs that collect information about the game, and that the account is at risk.
+   - Never hide it from the game or work around its protections. If the game blocks it, it stops.
+   - No test, script or agent runs it on the game: only the player does, by choice.
 2. **Digital Extremes' profile service is rate-limited by IP.** Bad or repeated requests can block the
    owner's IP from logging into Warframe. Never call it from tests, scripts, loops or "just to check":
    only the app calls it, when the player asks, behind the cooldown in `src-tauri/src/profile.rs`
@@ -81,6 +89,7 @@ Rust build fails with a path error, point Cargo at a short folder before buildin
 | --- | --- |
 | `src-tauri/src/catalog.rs` | Downloads the WFCD dataset (with ETags) and turns it into the app's catalog: items, parts, relics, resources |
 | `src-tauri/src/profile.rs` | The public profile: ID validation, the request, parsing, the cooldown guard, the `EE.log` hint |
+| `src-tauri/src/inventory.rs` | The inventory, read from the running game, read-only (rule 1). A prototype: only `examples/inventory_probe.rs` uses it |
 | `src-tauri/src/market.rs` | warframe.market: the item index and lowest sell prices, cached |
 | `src-tauri/src/images.rs` | The `wfimg://` protocol: item art from WFCD, cached on disk |
 | `src-tauri/src/lib.rs` | Commands the UI calls, app state, plugins, the splash and the main window |

@@ -5,6 +5,7 @@ pub mod catalog;
 pub mod error;
 pub mod http;
 mod images;
+pub mod inventory;
 pub mod market;
 pub mod profile;
 mod updates;

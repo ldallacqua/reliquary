@@ -380,9 +380,13 @@ Heights: 34 px (default) and 28 px (`sm`); radius 7. Transitions use the `spring
   | State | Look |
   |---|---|
   | Off | neutral, `PackageSearch` + "Read my inventory". Opens the warning (§8.14). The tooltip explains marking by hand |
-  | On | verdant border, `PackageOpen` + "Update inventory". The tooltip says when it was read, and when the game itself last updated the amounts |
-  | Reading | disabled, a spinner + "Reading…" |
-  | Failed | amber, `TriangleAlert`. A popover anchored to it says what to do, with "Try again" |
+  | Waiting | neutral, `Hourglass` + "Waiting for the game": on, and nothing read yet |
+  | Read | verdant border, `PackageOpen` + "Inventory · 6 min ago" |
+  | Reading | verdant border, a spinner + "Reading…" |
+  | Not read | amber, `TriangleAlert` + "Inventory not read" |
+  | Log taken | amber, `TriangleAlert` + "Can't follow the game": another program (Overwolf) holds the game's log |
+
+  Once on, a click never reads: the app reads by itself when the inventory arrives in the game. The click opens a popover anchored to the button that says what is going on and what to do. It never opens by itself, because the player is in the game then.
 - **Filters with the inventory on:** "Can build now" (verdant) and "One thing short" (gold) take the place of "Has owned parts". Those two are OR'd.
 - **Right cluster:** the result count (`29 items`, tabular), the **Sort** menu (Name, Mastery state, Parts owned, MR requirement) and the **density** segmented control (Gallery ▦ / Compact ☰, with a porcelain thumb that slides).
 
@@ -647,13 +651,13 @@ On success, a **found card** rises in (brass border, seal + name + "MR 24 · 1,5
 | Language | segmented: English (US) / Português (Brasil). Switches instantly, no restart |
 | Profile | radio cards: **Find automatically** (shows the EE.log path in mono and "Account found · Nyxveil" in verdant) / **Account ID** (24-char field, validated inline) |
 | Data | Refresh profile (On launch / Every 30 min / Manually) · Item data ("Updated Dec 13, 2026" + Refresh now) · **Clear all part marks** (danger, two-step) |
-| Inventory | Read from the game: off / on and when it was read · **Turn on…** (opens §8.14) / **Turn off** (deletes the saved inventory; the player's marks come back) |
+| Inventory | Read from the game: off / on and when it was read, or what stops it · **Turn on…** (opens §8.14) / **Turn off** (deletes the saved inventory; the player's marks come back) |
 | Motion | Follow Windows / Reduced / Full |
 | About | version + data sources + "not affiliated with Digital Extremes" |
 
 ### 8.14 Inventory warning (`<InventoryDialog>`)
 
-A 520 px modal, shown before the inventory can be turned on. It says what happens on a click, three facts with verdant checks (it only reads; never the account ID, name or login; it stays on this PC), then the risk in an amber box. "Not now" is the primary button, and the one that turns it on is secondary. Accepting doesn't read anything: the player clicks **Update inventory** for that.
+A 520 px modal, shown before the inventory can be turned on. It says when it reads, three facts with verdant checks (it only reads; never the account ID, name or login; it stays on this PC), then the risk in an amber box. "Not now" is the primary button, and the one that turns it on is secondary. Accepting doesn't read anything: the first reading comes with the next login or mission.
 
 ---
 

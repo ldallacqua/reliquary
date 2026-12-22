@@ -391,19 +391,24 @@ The warning (`inv.risk`) states the risk plainly. Don't soften it, and don't add
 | `chip.blueprint` | {p} · you have its blueprint | {p} · você tem o diagrama |
 | `chip.building` | {p} · being built | {p} · em construção |
 | `inv.ask` | Read my inventory | Ler meu inventário |
-| `inv.update` | Update inventory | Atualizar inventário |
+| `inv.wait` | Waiting for the game | Esperando o jogo |
+| `inv.waitB` | Log in to Warframe, or finish a mission, with Reliquary open. Your inventory comes by itself. | Entre no Warframe ou termine uma missão com o Reliquary aberto. Seu inventário chega sozinho. |
 | `inv.reading` | Reading… | Lendo… |
-| `inv.tip` | Read from the game {t} | Lido do jogo {t} |
-| `inv.tipSynced` | The game last updated these amounts {t} | O jogo atualizou essas quantidades {t} |
-| `inv.tipNew` | Open Warframe, load your character, then click | Abra o Warframe, carregue seu personagem e clique |
+| `inv.readingB` | Your inventory just arrived in the game. This takes a few seconds. | Seu inventário acabou de chegar no jogo. Leva poucos segundos. |
+| `inv.readAt` | Inventory · {t} | Inventário · {t} |
+| `inv.readB` | It updates by itself when you log in and after each mission. What you claim or start building in your ship may only show after the next one. | Ele se atualiza sozinho quando você entra no jogo e depois de cada missão. O que você coleta ou começa a construir na nave pode só aparecer depois da próxima. |
 | `inv.updated` | Inventory updated | Inventário atualizado |
-| `inv.failed` | Couldn't read the inventory | Não deu para ler o inventário |
-| `inv.err.game-closed` | Warframe isn't open. Open it, load your character and try again. | O Warframe não está aberto. Abra o jogo, carregue seu personagem e tente de novo. |
-| `inv.err.game-denied` | The game or Windows blocked the reading. Reliquary doesn't work around that, so nothing was read. | O jogo ou o Windows bloqueou a leitura. O Reliquary não contorna isso, então nada foi lido. |
-| `inv.err.inventory-missing` | The game is open, but your inventory isn't loaded yet. Go to your Orbiter and try again. | O jogo está aberto, mas seu inventário ainda não carregou. Vá para o seu Orbitador e tente de novo. |
-| `inv.err.other` | Something went wrong while reading. Your last inventory is still here. | Algo deu errado na leitura. Seu último inventário continua aqui. |
+| `inv.deaf` | Can't follow the game | Sem contato com o jogo |
+| `inv.taken` | Another program, such as Overwolf, is following the game's log, and only one can at a time. Close it completely and Reliquary carries on by itself. | Outro programa, como o Overwolf, está acompanhando o log do jogo, e só um consegue por vez. Feche-o por completo e o Reliquary continua sozinho. |
+| `inv.deafB` | Windows didn't let Reliquary follow the game's log. It keeps trying. If this stays, restart Reliquary. | O Windows não deixou o Reliquary acompanhar o log do jogo. Ele continua tentando. Se isso não passar, reinicie o Reliquary. |
+| `inv.failed` | Inventory not read | Inventário não lido |
+| `inv.kept` | Last read: {t} | Última leitura: {t} |
+| `inv.err.game-closed` | Warframe closed before the reading was done. It tries again the next time you log in. | O Warframe fechou antes do fim da leitura. Ele tenta de novo quando você entrar no jogo. |
+| `inv.err.game-denied` | The game or Windows blocked the reading. Reliquary doesn't work around that, so it stopped. To try again, turn it off and on in Settings. | O jogo ou o Windows bloqueou a leitura. O Reliquary não contorna isso, então parou. Para tentar de novo, desative e ative nas Configurações. |
+| `inv.err.inventory-missing` | The game had already put the inventory away. It tries again after your next mission. | O jogo já tinha guardado o inventário. Ele tenta de novo depois da sua próxima missão. |
+| `inv.err.other` | Something went wrong while reading. It tries again after your next mission. | Algo deu errado na leitura. Ele tenta de novo depois da sua próxima missão. |
 | `inv.t` | Read your inventory from the game? | Ler seu inventário do jogo? |
-| `inv.b` | When you click Update inventory, Reliquary reads the open game's memory once, to show what you can build. It never reads by itself. | Quando você clica em Atualizar inventário, o Reliquary lê a memória do jogo aberto uma vez, para mostrar o que dá para construir. Ele nunca lê sozinho. |
+| `inv.b` | Once on, Reliquary follows the game's log. When your inventory arrives, at login and after each mission, it reads it from the game's memory by itself, for a few seconds at most, to show what you can build. It never reads at any other moment. | Depois de ativado, o Reliquary acompanha o log do jogo. Quando seu inventário chega, ao entrar e depois de cada missão, ele o lê sozinho da memória do jogo, por poucos segundos, para mostrar o que dá para construir. Ele nunca lê em outro momento. |
 | `inv.p1` | It only reads. It never writes to the game or changes anything in it. | Ele só lê. Nunca escreve no jogo nem muda nada nele. |
 | `inv.p2` | It takes your items and their amounts. Never your account ID, name or login. | Ele pega seus itens e as quantidades. Nunca o ID da conta, o nome ou o login. |
 | `inv.p3` | The result stays on this PC. | O resultado fica neste PC. |
@@ -427,7 +432,7 @@ The warning (`inv.risk`) states the risk plainly. Don't soften it, and don't add
 | `set.inv` | Inventory | Inventário |
 | `set.invT` | Read from the game | Ler do jogo |
 | `set.invOff` | Off. Parts are marked by you. | Desativado. As peças são marcadas por você. |
-| `set.invNew` | On, not read yet | Ativado, ainda sem leitura |
+| `set.invNew` | On, waiting for the game | Ativado, esperando o jogo |
 | `set.invOn` | On · read {t} | Ativado · lido {t} |
 | `set.invOffD` | Turning it off deletes the inventory saved on this PC and brings your own marks back. | Desativar apaga o inventário salvo neste PC e traz suas marcações de volta. |
 | `set.invBtnOn` | Turn on… | Ativar… |

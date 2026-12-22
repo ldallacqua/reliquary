@@ -9,6 +9,7 @@ import { SettingsModal } from "@/components/SettingsModal";
 import { TitleBar } from "@/components/TitleBar";
 import { backend } from "@/lib/backend";
 import { findByName, useAppData } from "@/lib/data";
+import { followInventory } from "@/lib/inventory";
 import { page } from "@/lib/motion";
 import { useUser } from "@/lib/store";
 import { useSync } from "@/lib/sync";
@@ -54,6 +55,8 @@ export function App() {
       cancelAnimationFrame(second);
     };
   }, [loaded]);
+
+  useEffect(followInventory, []);
 
   // One quiet refresh at launch when the saved profile is old.
   const autoSynced = useRef(false);

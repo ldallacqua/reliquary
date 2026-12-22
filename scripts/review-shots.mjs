@@ -26,10 +26,11 @@ async function openHowTo(page) {
   await page.waitForTimeout(400);
 }
 
-/** Asks for a reading of the inventory, and waits for what comes of it. */
-async function readInventory(page) {
+/** Opens what the inventory button has to say, once the mock said what happened. */
+async function openInventory(page) {
+  await page.waitForTimeout(500);
   await page.locator(".inv-btn").click();
-  await page.waitForTimeout(1900);
+  await page.waitForTimeout(500);
 }
 /** The end of the open drawer: resources, and what comes after. */
 async function scrollDown(page) {
@@ -56,11 +57,12 @@ const scenarios = [
   { name: "inventory-compact", q: "view=foundry&scenario=midgame&inventory=on&filter=almost", density: "compact" },
   { name: "inventory-no-profile", q: "scenario=skipped&inventory=on&filter=buildable,almost" },
   { name: "inventory-ask", q: "view=foundry&inventory=ask" },
-  { name: "inventory-new", q: "view=foundry&inventory=new" },
-  { name: "inventory-reading", q: "view=foundry&scenario=midgame&inventory=reading", before: readInventory },
-  { name: "inventory-closed", q: "view=foundry&scenario=midgame&inventory=closed", before: readInventory },
-  { name: "inventory-denied", q: "view=foundry&scenario=midgame&inventory=denied", before: readInventory },
-  { name: "inventory-missing", q: "view=foundry&scenario=midgame&inventory=missing", before: readInventory },
+  { name: "inventory-new", q: "view=foundry&inventory=new", before: openInventory },
+  { name: "inventory-read", q: "view=foundry&scenario=midgame&inventory=on", before: openInventory },
+  { name: "inventory-reading", q: "view=foundry&scenario=midgame&inventory=reading", before: openInventory },
+  { name: "inventory-taken", q: "view=foundry&scenario=midgame&inventory=taken", before: openInventory },
+  { name: "inventory-denied", q: "view=foundry&scenario=midgame&inventory=denied", before: openInventory },
+  { name: "inventory-missing", q: "view=foundry&scenario=midgame&inventory=missing", before: openInventory },
   { name: "inventory-drawer", q: "view=foundry&scenario=midgame&inventory=on&open=Titania" },
   { name: "inventory-drawer-short", q: "view=foundry&scenario=midgame&inventory=on&open=Itzal", before: scrollDown },
   { name: "inventory-drawer-far", q: "view=foundry&scenario=midgame&inventory=on&open=Aeolak", before: scrollDown },
@@ -69,6 +71,7 @@ const scenarios = [
   { name: "inventory-mastery-almost", q: "view=mastery&strategy=easy&scenario=midgame&inventory=on", before: showAlmost },
   { name: "inventory-mastery-relics", q: "view=mastery&strategy=relics&scenario=midgame&inventory=on" },
   { name: "inventory-settings", q: "settings=1&inventory=on" },
+  { name: "inventory-settings-taken", q: "settings=1&inventory=taken" },
   { name: "mastery-easy", q: "view=mastery&strategy=easy&scenario=midgame" },
   { name: "mastery-relics", q: "view=mastery&strategy=relics&scenario=midgame" },
   { name: "mastery-platinum", q: "view=mastery&strategy=platinum&scenario=midgame", wait: 6000 },

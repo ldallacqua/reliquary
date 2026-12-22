@@ -4,12 +4,11 @@ import { Check, Loader2, RefreshCw, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { inventoryErrorText } from "@/components/Inventory";
 import { AccountIdHowTo } from "@/components/AccountIdHowTo";
 import { accountIdInput, isAccountId } from "@/lib/accountId";
 import { useAppData } from "@/lib/data";
 import { useI18n, type StringKey } from "@/lib/i18n";
-import { useInventoryReader } from "@/lib/inventory";
+import { inventoryNote, useInventoryReader } from "@/lib/inventory";
 import { mrLabel } from "@/lib/mastery";
 import { modal } from "@/lib/motion";
 import { useUser, type Language, type MotionPref } from "@/lib/store";
@@ -35,6 +34,7 @@ function Modal() {
   const user = useUser();
   const { catalog, profile, inventory } = useAppData();
   const reader = useInventoryReader();
+  const note = inventoryNote(reader, !!inventory);
   const sync = useSync();
   const cooldown = useCooldown();
   const close = () => useUi.getState().setSettings(false);
@@ -172,8 +172,8 @@ function Modal() {
                 <span>
                   {!user.inventoryOn
                     ? t("set.invOff")
-                    : reader.status === "error"
-                      ? inventoryErrorText(t, reader.error?.code ?? "")
+                    : note.kind === "warn"
+                      ? t(note.body)
                       : inventory
                         ? t("set.invOn", { t: ago(inventory.readAt) })
                         : t("set.invNew")}

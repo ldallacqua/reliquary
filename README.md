@@ -60,7 +60,7 @@ Profile refreshes are rate-limited on purpose (2 min after a success, 15 min aft
 | `node scripts/review-shots.mjs` | Screenshot every state at 1280/1600/1920 in en and pt-BR (needs `pnpm dev` running) |
 | `pnpm release` | Build, sign and publish a release that installed apps pick up ([how](docs/desktop.md#making-a-release)) |
 
-The browser preview takes `?scenario=` (`synced`, `midgame`, `fresh`, `skipped`, `sync-error`, `catalog-error`, `loading`, `all-mastered`, `empty-log`) plus `?view=`, `?strategy=`, `?open=<item name>`, `?search=`, `?filter=buildable,almost`, `?inventory=` (`on`, `new`, `reading`, `closed`, `denied`, `missing`, `ask`), `?settings=1`, `?lang=` and `?update=<version>`.
+The browser preview takes `?scenario=` (`synced`, `midgame`, `fresh`, `skipped`, `sync-error`, `catalog-error`, `loading`, `all-mastered`, `empty-log`) plus `?view=`, `?strategy=`, `?open=<item name>`, `?search=`, `?filter=buildable,almost`, `?inventory=` (`on`, `new`, `reading`, `denied`, `missing`, `taken`, `ask`), `?settings=1`, `?lang=` and `?update=<version>`.
 
 Layout: `src-tauri/` (Rust: catalog builder, profile client with cooldown guard, market client, image cache), `src/lib/` (pure logic + data hooks), `src/components/` and `src/views/` (UI), `design/` (the design spec, tokens, motion presets and the reference prototype).
 

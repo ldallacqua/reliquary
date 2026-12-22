@@ -18,7 +18,7 @@ fn main() {
     };
     println!("Waiting for the game to receive the inventory: log in, or finish a mission.");
     let pid = loop {
-        if let Some((pid, true)) = listener.next(gamelog::is_cue)
+        if let Some((pid, Some(gamelog::Notice::Arrived))) = listener.next(gamelog::notice)
             && inventory::game_pid() == Some(pid)
         {
             break pid;

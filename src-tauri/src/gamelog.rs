@@ -5,13 +5,24 @@
 //! time may listen (DebugView does the same). This listens there for the lines that say the
 //! inventory arrived, keeps nothing, and ignores every other line and every other program.
 
-/// The lines the game writes when it has just received the inventory: after a login or a trip, and
-/// when a mission's results are saved.
-const CUES: [&[u8]; 2] = [b"OnInventoryResults, body size=", b"CommitInventoryChangesCallback - Success"];
+/// What a line says about the inventory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Notice {
+    /// It just arrived: after a login or a trip, or with a mission's results.
+    Arrived,
+    /// The game goes on with the one that came with the last mission: the next "arrived" is that.
+    Reused,
+}
 
-/// Whether `text` says the inventory just arrived.
-pub fn is_cue(text: &[u8]) -> bool {
-    CUES.iter().any(|cue| memchr::memmem::find(text, cue).is_some())
+const NOTICES: [(&[u8], Notice); 3] = [
+    (b"OnInventoryResults, body size=", Notice::Arrived),
+    (b"CommitInventoryChangesCallback - Success", Notice::Arrived),
+    (b"Using cached inventory data", Notice::Reused),
+];
+
+/// What `text` says about the inventory, if anything.
+pub fn notice(text: &[u8]) -> Option<Notice> {
+    NOTICES.iter().find(|(line, _)| memchr::memmem::find(text, line).is_some()).map(|&(_, notice)| notice)
 }
 
 /// The process that sent a debug message, and its text, up to the first zero.
@@ -129,12 +140,17 @@ mod tests {
 
     #[test]
     fn knows_when_the_inventory_arrives() {
-        assert!(is_cue(b"10.347 Sys [Info]: OnInventoryResults, body size=339351\n"));
-        assert!(is_cue(b"460.9 Game [Info]: CommitInventoryChangesCallback - Success!\n"));
-        assert!(!is_cue(b"10.375 Sys [Info]: OnInventoryResults completed in 28ms"));
-        assert!(!is_cue(b"460.634 Game [Info]: CommitInventoryChangesToDB"));
-        assert!(!is_cue(b"10.018 Sys [Info]: Logged in Orvane"));
-        assert!(!is_cue(b""));
+        let says = |line: &str| notice(line.as_bytes());
+        assert_eq!(says("10.347 Sys [Info]: OnInventoryResults, body size=339351\n"), Some(Notice::Arrived));
+        assert_eq!(says("460.9 Sys [Info]: CommitInventoryChangesCallback - Success!(Attempt #0)"), Some(Notice::Arrived));
+        assert_eq!(
+            says("473.559 Sys [Info]: Using cached inventory data instead of performing sync"),
+            Some(Notice::Reused)
+        );
+        assert_eq!(says("10.375 Sys [Info]: OnInventoryResults completed in 28ms"), None);
+        assert_eq!(says("460.634 Game [Info]: CommitInventoryChangesToDB"), None);
+        assert_eq!(says("10.018 Sys [Info]: Logged in Orvane"), None);
+        assert_eq!(says(""), None);
     }
 
     #[test]
@@ -158,7 +174,7 @@ mod tests {
             // SAFETY: a zero-ended text that outlives the call.
             unsafe { windows_sys::Win32::System::Diagnostics::Debug::OutputDebugStringA(line.as_ptr()) };
         });
-        let heard = (0..40).any(|_| listener.next(is_cue) == Some((std::process::id(), true)));
+        let heard = (0..40).any(|_| listener.next(notice) == Some((std::process::id(), Some(Notice::Arrived))));
         sender.join().unwrap();
         assert!(heard);
     }

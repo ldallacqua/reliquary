@@ -130,7 +130,7 @@ Rust build fails with a path error, point Cargo at a short folder before buildin
 - **Browser preview:** outside Tauri, `backend.ts` uses `mock.ts`. URL parameters pick a state:
   `?scenario=` (`synced`, `midgame`, `fresh`, `skipped`, `sync-error`, `catalog-error`, `loading`,
   `all-mastered`, `empty-log`), `?view=`, `?strategy=`, `?open=<item name>`, `?search=`,
-  `?filter=buildable,almost`, `?inventory=` (`on`, `new`, `reading`, `closed`, `denied`, `missing`,
+  `?filter=buildable,almost`, `?inventory=` (`on`, `new`, `reading`, `denied`, `missing`, `taken`,
   `ask`), `?settings=1`, `?lang=en|pt-BR`, `?update=<version>` (an update waiting).
 
 ## Checking a change

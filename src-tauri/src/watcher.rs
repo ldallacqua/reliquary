@@ -17,7 +17,7 @@ use std::{
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::{AppState, error::CmdError, gamelog, inventory, inventory::InventorySnapshot};
+use crate::{AppState, error::CmdError, gamelog, gamelog::Notice, inventory, inventory::InventorySnapshot};
 
 /// How often to look again when it is off, or when another program holds the live log.
 const IDLE: Duration = Duration::from_secs(1);
@@ -78,6 +78,30 @@ impl Watcher {
     }
 }
 
+/// One arrival of the inventory: whether it is a new text, or the last mission's again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Arrival {
+    new: bool,
+}
+
+/// Turns the log's notices into arrivals.
+#[derive(Default)]
+struct Notices {
+    reused: bool,
+}
+
+impl Notices {
+    fn hear(&mut self, notice: Notice) -> Option<Arrival> {
+        match notice {
+            Notice::Reused => {
+                self.reused = true;
+                None
+            }
+            Notice::Arrived => Some(Arrival { new: !std::mem::take(&mut self.reused) }),
+        }
+    }
+}
+
 /// Starts both threads. They stay idle until the player turns the inventory on.
 pub fn start(app: &AppHandle) {
     let (arrived, arrivals) = channel();
@@ -88,7 +112,7 @@ pub fn start(app: &AppHandle) {
 }
 
 #[cfg(windows)]
-fn listen(app: &AppHandle, arrived: &Sender<()>) {
+fn listen(app: &AppHandle, arrived: &Sender<Arrival>) {
     let state = Arc::clone(app.state::<Arc<AppState>>().inner());
     let watcher = &state.watcher;
     loop {
@@ -98,13 +122,14 @@ fn listen(app: &AppHandle, arrived: &Sender<()>) {
             match gamelog::Listener::open() {
                 Ok(Some(listener)) => {
                     watcher.set(app, Hearing::Listening);
+                    let mut notices = Notices::default();
                     while watcher.is_on() {
                         // Every other program's lines come this way too, and are ignored.
-                        let heard = listener.next(gamelog::is_cue);
-                        if let Some((pid, true)) = heard
+                        if let Some((pid, Some(notice))) = listener.next(gamelog::notice)
                             && inventory::game_pid() == Some(pid)
+                            && let Some(arrival) = notices.hear(notice)
                         {
-                            let _ = arrived.send(());
+                            let _ = arrived.send(arrival);
                         }
                     }
                     continue;
@@ -119,17 +144,24 @@ fn listen(app: &AppHandle, arrived: &Sender<()>) {
 
 /// Warframe runs on Windows only.
 #[cfg(not(windows))]
-fn listen(_app: &AppHandle, _arrived: &Sender<()>) {
-    let _ = gamelog::is_cue;
+fn listen(_app: &AppHandle, _arrived: &Sender<Arrival>) {
+    let _ = (gamelog::notice, Notices::hear);
 }
 
-fn read(app: &AppHandle, arrivals: &Receiver<()>) {
+fn read(app: &AppHandle, arrivals: &Receiver<Arrival>) {
     let state = Arc::clone(app.state::<Arc<AppState>>().inner());
-    while arrivals.recv().is_ok() {
+    let mut last_worked = false;
+    while let Ok(first) = arrivals.recv() {
         // Several notices before a reading starts are one arrival.
-        while arrivals.try_recv().is_ok() {}
+        let new = arrivals.try_iter().fold(first.new, |new, more| new || more.new);
+        // The last mission's again, and it was read then: the text is gone, and nothing changed.
+        if !new && last_worked {
+            continue;
+        }
         let _ = app.emit(EVENT, Step::Reading);
-        let _ = match inventory::catch(&state.data_dir, &state.saving) {
+        let caught = inventory::catch(&state.data_dir, &state.saving);
+        last_worked = caught.is_ok();
+        let _ = match caught {
             Ok(inventory) => app.emit(EVENT, Step::Read { inventory: &inventory }),
             Err(error) => {
                 if error.code == "game-denied" {
@@ -138,5 +170,21 @@ fn read(app: &AppHandle, arrivals: &Receiver<()>) {
                 app.emit(EVENT, Step::Failed { error: &error })
             }
         };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn knows_a_reused_inventory() {
+        let mut notices = Notices::default();
+        // A login, then a mission: its results, and the same text again back in the ship.
+        assert_eq!(notices.hear(Notice::Arrived), Some(Arrival { new: true }));
+        assert_eq!(notices.hear(Notice::Arrived), Some(Arrival { new: true }));
+        assert_eq!(notices.hear(Notice::Reused), None);
+        assert_eq!(notices.hear(Notice::Arrived), Some(Arrival { new: false }));
+        assert_eq!(notices.hear(Notice::Arrived), Some(Arrival { new: true }));
     }
 }

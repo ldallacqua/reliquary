@@ -6,12 +6,15 @@
 //   | all-mastered | empty-log | skipped (setup skipped, no profile) | midgame (an MR 18 player, so every strategy has a long list)
 //
 // And the inventory with ?inventory=…: on (read) | new (turned on, never read) | reading (never ends)
-//   | closed, denied, missing (reading fails that way) | ask (the warning, ui.ts). Without it, it is off.
+//   | denied, missing (a reading failed that way) | taken (another program holds the game's log)
+//   | ask (the warning, ui.ts). Without it, it is off.
 
 import type {
   Catalog,
   CmdError,
+  Hearing,
   InventorySnapshot,
+  InventoryStep,
   LogHint,
   MarketIndex,
   MarketPrice,
@@ -184,13 +187,19 @@ export async function inventoryCached(): Promise<InventorySnapshot | null> {
   return sampleInventory();
 }
 
-export async function inventoryRead(): Promise<InventorySnapshot> {
-  if (inventoryMode === "reading") return never();
-  await sleep(1200);
-  if (inventoryMode === "closed") return fail("game-closed", "Warframe isn't running");
-  if (inventoryMode === "denied") return fail("game-denied", "Windows refused read access");
-  if (inventoryMode === "missing") return fail("inventory-missing", "the inventory isn't in memory");
-  return { ...(await sampleInventory()), readAt: Date.now() };
+export async function inventoryHearing(): Promise<Hearing> {
+  return inventoryMode === "taken" ? "taken" : inventoryOn ? "listening" : "off";
+}
+
+/** What the backend would say as the game goes on: a reading that never ends, or one that fails. */
+export function onInventory(cb: (step: InventoryStep) => void, ready: () => void): () => void {
+  ready();
+  const timer = setTimeout(() => {
+    if (inventoryMode === "reading") cb({ kind: "reading" });
+    if (inventoryMode === "denied") cb({ kind: "failed", error: { code: "game-denied", message: "Windows refused read access" } });
+    if (inventoryMode === "missing") cb({ kind: "failed", error: { code: "inventory-missing", message: "the inventory isn't in memory" } });
+  }, 400);
+  return () => clearTimeout(timer);
 }
 
 export async function inventoryClear(): Promise<void> {}

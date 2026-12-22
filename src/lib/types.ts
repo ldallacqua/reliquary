@@ -137,7 +137,6 @@ export type ErrorCode =
   | "market-unknown"
   | "market-http"
   | "inventory-off"
-  | "inventory-busy"
   | "inventory-missing"
   | "game-closed"
   | "game-denied"
@@ -150,5 +149,15 @@ export interface CmdError {
   message: string;
   retryAfterSecs?: number;
 }
+
+/** Whether the game's live log can be followed. `taken`: another program holds it, and only one can. */
+export type Hearing = "off" | "listening" | "taken" | "failed";
+
+/** What the backend tells while it follows the game (watcher.rs). */
+export type InventoryStep =
+  | { kind: "hearing"; hearing: Hearing }
+  | { kind: "reading" }
+  | { kind: "read"; inventory: InventorySnapshot }
+  | { kind: "failed"; error: CmdError };
 
 export type Platform = "pc" | "ps" | "xbox" | "switch" | "ios" | "android";

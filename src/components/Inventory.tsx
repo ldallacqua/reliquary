@@ -1,37 +1,31 @@
-// The inventory read from the game: the button that asks for one reading, and the warning the
-// player accepts before it can be turned on. The reading itself is inventory.rs.
+// The inventory read from the game: the button that turns it on, then says how it is going, and the
+// warning the player accepts first. The backend reads by itself (watcher.rs): nothing here asks it to.
 
-import { Check, PackageOpen, PackageSearch, Loader2, TriangleAlert, X } from "lucide-react";
+import { Check, Hourglass, Loader2, PackageOpen, PackageSearch, TriangleAlert, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useActiveInventory } from "@/lib/data";
-import { useI18n, type StringKey } from "@/lib/i18n";
-import { useInventoryReader } from "@/lib/inventory";
+import { useI18n } from "@/lib/i18n";
+import { inventoryNote, useInventoryReader } from "@/lib/inventory";
 import { modal } from "@/lib/motion";
 import { useUser } from "@/lib/store";
 import { useUi } from "@/lib/ui";
-import { Popover, useAnnounce, useNow } from "./primitives";
-
-const KNOWN_ERRORS = ["game-closed", "game-denied", "inventory-missing"];
-
-export function inventoryErrorText(t: ReturnType<typeof useI18n>["t"], code: string): string {
-  return t(`inv.err.${KNOWN_ERRORS.includes(code) ? code : "other"}` as StringKey);
-}
+import { Popover, useAnnounce, useNow, usePopover } from "./primitives";
 
 export function InventoryButton() {
   const { t, ago } = useI18n();
   const on = useUser((s) => s.inventoryOn);
   const inventory = useActiveInventory();
-  const { status, error, read, dismiss } = useInventoryReader();
-  const ref = useRef<HTMLButtonElement>(null);
+  const reader = useInventoryReader();
+  const { ref, open, close, toggle } = usePopover();
   useNow(30_000);
 
-  const last = useRef(status);
+  const last = useRef(reader.status);
   useEffect(() => {
-    if (last.current === "reading" && status === "ok") useAnnounce.getState().say(t("inv.updated"));
-    last.current = status;
-  }, [status, t]);
+    if (last.current === "reading" && reader.status === "ok") useAnnounce.getState().say(t("inv.updated"));
+    last.current = reader.status;
+  }, [reader.status, t]);
 
   if (!on)
     return (
@@ -41,35 +35,30 @@ export function InventoryButton() {
       </button>
     );
 
-  const reading = status === "reading";
-  const failed = status === "error";
+  const note = inventoryNote(reader, !!inventory);
+  const title = t(note.title, { t: inventory ? ago(inventory.readAt) : "" });
+  const Icon = { reading: Loader2, warn: TriangleAlert, read: PackageOpen, waiting: Hourglass }[note.kind];
   return (
     <>
       <button
         ref={ref}
         type="button"
-        className={`inv-btn is-on${failed ? " is-warn" : ""}`}
-        disabled={reading}
-        data-tip={failed ? undefined : inventory ? t("inv.tip", { t: ago(inventory.readAt) }) : t("inv.tipNew")}
-        data-tip-sub={inventory?.syncedAt ? t("inv.tipSynced", { t: ago(inventory.syncedAt) }) : undefined}
-        onClick={() => void read()}
+        className={`inv-btn${note.kind === "warn" ? " is-warn" : note.kind === "waiting" ? "" : " is-on"}`}
+        aria-expanded={open}
+        onClick={toggle}
       >
-        {reading ? <Loader2 className="i i-xs spin" /> : failed ? <TriangleAlert className="i i-xs" /> : <PackageOpen className="i i-xs" />}
-        <span>{reading ? t("inv.reading") : t("inv.update")}</span>
+        <Icon className={`i i-xs${note.kind === "reading" ? " spin" : ""}`} />
+        <span>{title}</span>
       </button>
-      <Popover anchor={ref} open={failed} onClose={dismiss} className="update-pop" label={t("inv.failed")}>
+      <Popover anchor={ref} open={open} onClose={close} className="update-pop" label={title}>
         <div className="up-head">
-          <span className="up-title">{t("inv.failed")}</span>
+          <span className="up-title">{title}</span>
         </div>
-        <p className="up-body" role="alert">
-          {inventoryErrorText(t, error?.code ?? "")}
-        </p>
+        <p className="up-body">{t(note.body)}</p>
+        {note.kind === "warn" && inventory && <p className="up-body">{t("inv.kept", { t: ago(inventory.readAt) })}</p>}
         <div className="up-actions">
-          <button type="button" className="btn btn-secondary btn-sm" onClick={dismiss}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={close}>
             {t("close")}
-          </button>
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => void read()}>
-            {t("err.retry")}
           </button>
         </div>
       </Popover>
@@ -165,7 +154,7 @@ function Warning() {
               type="button"
               className="btn btn-secondary"
               onClick={() => {
-                useInventoryReader.getState().turnOn();
+                void useInventoryReader.getState().turnOn();
                 close();
               }}
             >

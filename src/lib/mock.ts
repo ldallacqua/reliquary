@@ -4,10 +4,14 @@
 // Pick a state with ?scenario=… in the URL:
 //   synced (default) | fresh (first run, no profile) | sync-error | catalog-error | loading
 //   | all-mastered | empty-log | skipped (setup skipped, no profile) | midgame (an MR 18 player, so every strategy has a long list)
+//
+// And the inventory with ?inventory=…: on (read) | new (turned on, never read) | reading (never ends)
+//   | closed, denied, missing (reading fails that way) | ask (the warning, ui.ts). Without it, it is off.
 
 import type {
   Catalog,
   CmdError,
+  InventorySnapshot,
   LogHint,
   MarketIndex,
   MarketPrice,
@@ -31,6 +35,9 @@ export const scenario: Scenario = (() => {
   const s = new URLSearchParams(location.search).get("scenario");
   return (s as Scenario) || "synced";
 })();
+
+const inventoryMode = typeof location === "undefined" ? null : new URLSearchParams(location.search).get("inventory");
+const inventoryOn = inventoryMode != null && inventoryMode !== "ask";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const never = () => new Promise<never>(() => {});
@@ -142,9 +149,60 @@ export async function marketCached(): Promise<MarketPrice[]> {
   return [];
 }
 
+/**
+ * A made-up inventory: plenty of resources but no Argon Crystal, and a spread of blueprints and
+ * parts picked by hash, so every state shows up (ready, one thing short, being built, built).
+ */
+async function sampleInventory(): Promise<InventorySnapshot> {
+  const catalog = await loadCatalog();
+  const items: Record<string, number> = {};
+  const building: string[] = [];
+  const add = (id: string, n: number) => (items[id] = (items[id] ?? 0) + n);
+  for (const item of catalog.items) {
+    const luck = hash(item.name) % 12;
+    if (luck === 11) add(item.id, 1);
+    for (const c of item.components) {
+      if (c.kind === "resource") {
+        if (!items[c.id] && c.name !== "Argon Crystal") items[c.id] = 400 + (hash(c.id) % 60) * 950;
+      } else if (c.kind === "blueprint") {
+        if (luck < 4 || luck === 9) add(c.id, 1);
+        if (luck === 10 && building.length < 6) building.push(c.id);
+      } else if (luck < 2 || (luck < 7 && hash(item.id + c.id) % 3 > 0)) add(c.id, c.count);
+      else {
+        const recipe = catalog.recipes[c.id];
+        if (recipe && hash(c.id) % 2) add(recipe.blueprint, 1);
+      }
+    }
+  }
+  for (const recipe of Object.values(catalog.recipes))
+    for (const i of recipe.ingredients) if (i.name !== "Argon Crystal" && !items[i.id]) items[i.id] = hash(i.id) % 4 ? 2600 : 0;
+  return { readAt: Date.now() - 6 * 60_000, syncedAt: Date.now() - 14 * 60_000, credits: 2_481_350, items, building };
+}
+
+export async function inventoryCached(): Promise<InventorySnapshot | null> {
+  if (inventoryMode === "new" || !inventoryOn) return null;
+  return sampleInventory();
+}
+
+export async function inventoryRead(): Promise<InventorySnapshot> {
+  if (inventoryMode === "reading") return never();
+  await sleep(1200);
+  if (inventoryMode === "closed") return fail("game-closed", "Warframe isn't running");
+  if (inventoryMode === "denied") return fail("game-denied", "Windows refused read access");
+  if (inventoryMode === "missing") return fail("inventory-missing", "the inventory isn't in memory");
+  return { ...(await sampleInventory()), readAt: Date.now() };
+}
+
+export async function inventoryClear(): Promise<void> {}
+
 const USER_KEY = "reliquary.user";
 
 export async function userdataLoad(): Promise<unknown> {
+  const data = await sampleUser();
+  return data && inventoryMode ? { ...data, inventoryOn } : data;
+}
+
+async function sampleUser(): Promise<object | null> {
   if (scenario === "fresh" || scenario === "empty-log") return null;
   if (scenario === "skipped") return { version: 1, accountId: null, platform: "pc", onboarded: true };
   const raw = localStorage.getItem(USER_KEY);

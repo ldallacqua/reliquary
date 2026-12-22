@@ -4,10 +4,12 @@ import { Check, Loader2, RefreshCw, X } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { inventoryErrorText } from "@/components/Inventory";
 import { AccountIdHowTo } from "@/components/AccountIdHowTo";
 import { accountIdInput, isAccountId } from "@/lib/accountId";
 import { useAppData } from "@/lib/data";
 import { useI18n, type StringKey } from "@/lib/i18n";
+import { useInventoryReader } from "@/lib/inventory";
 import { mrLabel } from "@/lib/mastery";
 import { modal } from "@/lib/motion";
 import { useUser, type Language, type MotionPref } from "@/lib/store";
@@ -31,7 +33,8 @@ export function SettingsModal() {
 function Modal() {
   const { t, ago, num, clock } = useI18n();
   const user = useUser();
-  const { catalog, profile } = useAppData();
+  const { catalog, profile, inventory } = useAppData();
+  const reader = useInventoryReader();
   const sync = useSync();
   const cooldown = useCooldown();
   const close = () => useUi.getState().setSettings(false);
@@ -158,6 +161,34 @@ function Modal() {
                 {sync.status === "syncing" ? <Loader2 className="i i-sm spin" /> : <RefreshCw className="i i-sm" />}
                 {t("set.sync")}
               </button>
+            </div>
+          </section>
+
+          <section className="set-sec">
+            <h3>{t("set.inv")}</h3>
+            <div className="set-row">
+              <div className="t">
+                <b>{t("set.invT")}</b>
+                <span>
+                  {!user.inventoryOn
+                    ? t("set.invOff")
+                    : reader.status === "error"
+                      ? inventoryErrorText(t, reader.error?.code ?? "")
+                      : inventory
+                        ? t("set.invOn", { t: ago(inventory.readAt) })
+                        : t("set.invNew")}
+                </span>
+                {user.inventoryOn && <span>{t("set.invOffD")}</span>}
+              </div>
+              {user.inventoryOn ? (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void reader.turnOff()}>
+                  {t("set.invBtnOff")}
+                </button>
+              ) : (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => useUi.getState().askInventory(true)}>
+                  {t("set.invBtnOn")}
+                </button>
+              )}
             </div>
           </section>
 

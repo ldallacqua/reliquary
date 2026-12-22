@@ -1,10 +1,10 @@
 # Reliquary
 
-A personal Warframe companion for Windows: a **Foundry** that tracks the parts you own, and a **Mastery Helper** that tells you what to build next. No ads, no account, no overlay.
+A personal Warframe companion for Windows: a **Foundry** that shows what you can build and what is missing, and a **Mastery Helper** that tells you what to build next. No ads, no account, no overlay.
 
 - **Mastery** comes from your public Warframe profile (the same data the in-game profile screen shows).
-- **Parts** are marked by you. Warframe doesn't share your inventory. Your marks stay on this PC.
-- **Item data** comes from the community [WFCD warframe-items](https://github.com/WFCD/warframe-items) dataset; **prices** from [warframe.market](https://warframe.market).
+- **Parts and resources** come from your inventory, read from the running game when you click **Update inventory**. That is off until you turn it on ([read this first](#read-only-always)). Without it, you mark your parts by hand. Either way, they stay on your PC.
+- **Item data** comes from the community [WFCD warframe-items](https://github.com/WFCD/warframe-items) dataset, and the recipes of parts from [warframe-public-export-plus](https://github.com/calamity-inc/warframe-public-export-plus); **prices** from [warframe.market](https://warframe.market).
 
 Reliquary isn't affiliated with Digital Extremes.
 
@@ -12,9 +12,9 @@ Reliquary isn't affiliated with Digital Extremes.
 
 **Reliquary is not a cheat. It never writes to the game:** not to its memory, not to its files. It doesn't inject code, automate input, draw over the game or read network traffic.
 
-A prototype in the source code, not yet part of the app, reads your inventory from the running game so that parts can mark themselves. It opens the game with read rights only, so Windows itself refuses a write, and it takes item types and amounts, never your account ID, name or login. An automated test fails if a way to write is ever added.
+If you turn it on, Reliquary reads your inventory from the running game's memory, once each time you click **Update inventory** and never by itself. It opens the game with read rights only, so Windows itself refuses a write, and it takes item types and amounts, never your account ID, name or login. The result is saved on your PC and sent nowhere. An automated test fails if a way to write is ever added. The code is in [inventory.rs](src-tauri/src/inventory.rs).
 
-Read-only doesn't mean risk-free. [Warframe's EULA](https://www.warframe.com/eula) forbids unauthorized programs that collect information about the game, and Digital Extremes hasn't approved Reliquary. If this reaches the app, it will be off until you turn it on.
+Read-only doesn't mean risk-free. [Warframe's EULA](https://www.warframe.com/eula) forbids unauthorized programs that collect information about the game, and Digital Extremes hasn't approved Reliquary, so your account may be at risk of a suspension or a ban. Reading the inventory is off until you accept that in the app, and you can turn it off in Settings, which deletes the saved inventory.
 
 ## Install
 
@@ -42,7 +42,9 @@ $env:CARGO_TARGET_DIR = "C:\rq-target"
 
 1. Sign in at warframe.com in your browser. Press `F12`, open Application (Storage in Firefox) → Cookies → www.warframe.com, and copy the value of the `user-info` cookie. Don't share it, or any other warframe.com cookie: some keep you signed in.
 2. Paste it in Reliquary, which keeps only the 24-character account ID from it, and pick your platform. The profile loads in a second or two.
-3. Mark parts as you get them: click a part on a card to cycle it (0 → owned), or open the item for bulk actions.
+3. Choose where your parts come from:
+   - **By hand:** click a part on a card to cycle it (0 → owned), or open the item for bulk actions.
+   - **From the game:** click **Read my inventory** in the Foundry, read the warning, and turn it on. Then, with Warframe open and your character loaded, click **Update inventory**. The last reading stays available with the game closed.
 
 Profile refreshes are rate-limited on purpose (2 min after a success, 15 min after a failure), because Warframe's profile service throttles by IP.
 
@@ -52,13 +54,13 @@ Profile refreshes are rate-limited on purpose (2 min after a success, 15 min aft
 |---|---|
 | `pnpm dev` | Frontend only, in a browser, on a mock backend (`src/lib/mock.ts`) |
 | `pnpm check` | Everything CI checks: types, both test suites, clippy |
-| `pnpm test` / `pnpm test:rust` | Unit tests (mastery math / catalog, profile parsing, updates) |
+| `pnpm test` / `pnpm test:rust` | Unit tests (mastery math, what can be built / catalog, inventory, profile parsing, updates) |
 | `pnpm typecheck` | TypeScript |
 | `pnpm mock:catalog` | Rebuild `mock/catalog.json` from the cached WFCD files |
 | `node scripts/review-shots.mjs` | Screenshot every state at 1280/1600/1920 in en and pt-BR (needs `pnpm dev` running) |
 | `pnpm release` | Build, sign and publish a release that installed apps pick up ([how](docs/desktop.md#making-a-release)) |
 
-The browser preview takes `?scenario=` (`synced`, `midgame`, `fresh`, `skipped`, `sync-error`, `catalog-error`, `loading`, `all-mastered`, `empty-log`) plus `?view=`, `?strategy=`, `?open=<item name>`, `?search=`, `?settings=1`, `?lang=` and `?update=<version>`.
+The browser preview takes `?scenario=` (`synced`, `midgame`, `fresh`, `skipped`, `sync-error`, `catalog-error`, `loading`, `all-mastered`, `empty-log`) plus `?view=`, `?strategy=`, `?open=<item name>`, `?search=`, `?filter=buildable,almost`, `?inventory=` (`on`, `new`, `reading`, `closed`, `denied`, `missing`, `ask`), `?settings=1`, `?lang=` and `?update=<version>`.
 
 Layout: `src-tauri/` (Rust: catalog builder, profile client with cooldown guard, market client, image cache), `src/lib/` (pure logic + data hooks), `src/components/` and `src/views/` (UI), `design/` (the design spec, tokens, motion presets and the reference prototype).
 

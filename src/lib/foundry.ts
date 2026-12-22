@@ -1,5 +1,6 @@
 // Foundry list logic: tabs, filters, search and sort over the catalog. Pure.
 
+import type { CraftInfo } from "./craft";
 import { isBuildPart, isComponentOwned } from "./helper";
 import { type ItemProgress, type MasteryState, progressOf } from "./mastery";
 import type { OwnedMap } from "./store";
@@ -31,10 +32,13 @@ export interface FoundryFilters {
   prime: boolean;
   vaulted: boolean;
   favorites: boolean;
+  /** From the inventory: can be built now, or one thing short. Both on means either. */
+  buildable: boolean;
+  almost: boolean;
   sort: SortKey;
 }
 
-export type ToggleFilter = "owned" | "prime" | "vaulted" | "favorites";
+export type ToggleFilter = "owned" | "prime" | "vaulted" | "favorites" | "buildable" | "almost";
 
 export const defaultFilters: FoundryFilters = {
   tab: "all",
@@ -44,7 +48,21 @@ export const defaultFilters: FoundryFilters = {
   prime: false,
   vaulted: false,
   favorites: false,
+  buildable: false,
+  almost: false,
   sort: "name",
+};
+
+/** Every filter off, keeping the search and the order. */
+export const noFilters: Partial<FoundryFilters> = {
+  tab: "all",
+  states: [],
+  owned: false,
+  prime: false,
+  vaulted: false,
+  favorites: false,
+  buildable: false,
+  almost: false,
 };
 
 export interface FoundryRow {
@@ -53,15 +71,17 @@ export interface FoundryRow {
   favorite: boolean;
   partsOwned: number;
   partsTotal: number;
-  /** Not ranked yet and every buildable part is marked owned. */
+  /** Not ranked yet, and it can be built: by the inventory, or by the marks on every part. */
   ready: boolean;
+  /** What the inventory says. Null without one. */
+  craft: CraftInfo | null;
 }
 
 export function normalize(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
 
-export function rowFor(item: Item, xp: number, owned: OwnedMap, favorite: boolean): FoundryRow {
+export function rowFor(item: Item, xp: number, owned: OwnedMap, favorite: boolean, craft: CraftInfo | null = null): FoundryRow {
   const parts = item.components.filter(isBuildPart);
   const partsOwned = parts.filter((c) => isComponentOwned(owned, item.id, c)).length;
   const progress = progressOf(item, xp);
@@ -71,17 +91,27 @@ export function rowFor(item: Item, xp: number, owned: OwnedMap, favorite: boolea
     favorite,
     partsOwned,
     partsTotal: parts.length,
-    ready: parts.length > 0 && partsOwned === parts.length && progress.state === "unranked",
+    ready:
+      progress.state === "unranked" &&
+      (craft ? craft.state === "ready" && !craft.inArsenal : parts.length > 0 && partsOwned === parts.length),
+    craft,
   };
 }
 
-export function buildRows(items: Item[], xp: Map<string, number>, owned: OwnedMap, favorites: string[]): FoundryRow[] {
+export function buildRows(
+  items: Item[],
+  xp: Map<string, number>,
+  owned: OwnedMap,
+  favorites: string[],
+  crafts?: Map<string, CraftInfo>,
+): FoundryRow[] {
   const fav = new Set(favorites);
-  return items.map((item) => rowFor(item, xp.get(item.id) ?? 0, owned, fav.has(item.id)));
+  return items.map((item) => rowFor(item, xp.get(item.id) ?? 0, owned, fav.has(item.id), crafts?.get(item.id)));
 }
 
 export function activeFilterCount(f: FoundryFilters): number {
-  return f.states.length + Number(f.owned) + Number(f.prime) + Number(f.vaulted) + Number(f.favorites);
+  const toggles = [f.owned, f.prime, f.vaulted, f.favorites, f.buildable, f.almost];
+  return f.states.length + toggles.filter(Boolean).length;
 }
 
 const STATE_ORDER: Record<MasteryState, number> = { unranked: 0, leveling: 1, mastered: 2 };
@@ -97,6 +127,10 @@ export function filterRows(rows: FoundryRow[], f: FoundryFilters, hasProfile = t
     if (f.vaulted && !r.item.vaulted) return false;
     if (f.favorites && !r.favorite) return false;
     if (f.owned && r.partsOwned === 0) return false;
+    if (f.buildable || f.almost) {
+      const s = r.craft?.state;
+      if (!((f.buildable && s === "ready") || (f.almost && s === "almost"))) return false;
+    }
     return true;
   });
 

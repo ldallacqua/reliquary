@@ -1,11 +1,10 @@
-// Foundry: every masterable item, with the parts you marked. Virtualised grid (rows of N cards).
+// Foundry: every masterable item, with the parts you have (read from the game, or marked by you). Virtualised grid (rows of N cards).
 
 import { useVirtualizer } from "@tanstack/react-virtual";
 import {
   ArrowDownWideNarrow,
   Check,
   ChevronDown,
-  CircleCheck,
   CloudOff,
   FileSearch,
   Info,
@@ -19,6 +18,7 @@ import {
 } from "lucide-react";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { InventoryButton } from "@/components/Inventory";
 import { ItemCard, SkeletonCard } from "@/components/ItemCard";
 import { Popover, useMedia, usePopover } from "@/components/primitives";
 import { useAppData } from "@/lib/data";
@@ -27,6 +27,7 @@ import {
   filterRows,
   MAIN_TABS,
   MORE_TABS,
+  noFilters,
   SORT_KEYS,
   tabCounts,
   type FoundryTab,
@@ -44,21 +45,31 @@ const STATE_CHIPS: [MasteryState, string, string][] = [
   ["unranked", "neutral", "var(--unm)"],
 ];
 const TOGGLE_CHIPS: [ToggleFilter, string][] = [
-  ["owned", "verdant"],
   ["prime", "lumen"],
   ["vaulted", "vault"],
   ["favorites", "gold"],
 ];
 
+/** With the inventory the question is what can be built; with the player's marks, where they left some. */
+const READ_CHIPS: [ToggleFilter, string][] = [
+  ["buildable", "verdant"],
+  ["almost", "gold"],
+];
+const MARKED_CHIPS: [ToggleFilter, string][] = [["owned", "verdant"]];
+
 export function Foundry() {
   const { t, tc } = useI18n();
-  const { catalog, rows, hasProfile } = useAppData();
-  const filters = useUi((s) => s.filters);
+  const { catalog, rows, hasProfile, owned: ownedMap, inventory } = useAppData();
+  const picked = useUi((s) => s.filters);
+  // Filters that need the other source of parts wait, off, until it is back.
+  const filters = useMemo(
+    () => ({ ...picked, ...(inventory ? { owned: false } : { buildable: false, almost: false }) }),
+    [picked, inventory],
+  );
   const setFilters = useUi((s) => s.setFilters);
   const openItemId = useUi((s) => s.openItemId);
   const setOnboarding = useUi((s) => s.setOnboarding);
   const density = useUser((s) => s.density);
-  const ownedMap = useUser((s) => s.owned);
 
   const list = useMemo(() => filterRows(rows, filters, hasProfile), [rows, filters, hasProfile]);
   const counts = useMemo(() => tabCounts(rows), [rows]);
@@ -78,6 +89,7 @@ export function Foundry() {
         <div className="f-row1">
           <h1 className="page-title">{t("foundry.title")}</h1>
           <Tabs tab={filters.tab} counts={counts} onTab={(tab) => setFilters({ tab })} />
+          {!failed && !loading && <InventoryButton />}
           <SearchBox value={filters.query} onChange={(query) => setFilters({ query })} />
         </div>
         <div className="f-row2" role="toolbar" aria-label={t("sort.label")}>
@@ -98,7 +110,7 @@ export function Foundry() {
               );
             })}
           {hasProfile && <span className="fsep" />}
-          {TOGGLE_CHIPS.map(([k, tone]) => (
+          {[...(inventory ? READ_CHIPS : MARKED_CHIPS), ...TOGGLE_CHIPS].map(([k, tone]) => (
             <FilterChip
               key={k}
               on={filters[k]}
@@ -109,12 +121,6 @@ export function Foundry() {
             />
           ))}
           <div className="f-right">
-            {!failed && !loading && (
-              <span className="manual-hint" data-tip={t("manual.tip")}>
-                <CircleCheck className="i i-xs" />
-                <span className="mh-t">{t("manual")}</span>
-              </span>
-            )}
             {!loading && !failed && <span className="result-count nums">{tc("results", list.length)}</span>}
             <SortMenu />
             <DensityToggle />
@@ -147,7 +153,7 @@ export function Foundry() {
           ownedMap={ownedMap}
           openItemId={openItemId}
           onOpen={onOpen}
-          waveKey={`${filters.tab}|${filters.states.join()}|${filters.owned}${filters.prime}${filters.vaulted}${filters.favorites}|${filters.sort}|${density}`}
+          waveKey={`${filters.tab}|${filters.states.join()}|${filters.owned}${filters.prime}${filters.vaulted}${filters.favorites}${filters.buildable}${filters.almost}|${filters.sort}|${density}`}
         />
       )}
     </div>
@@ -448,7 +454,7 @@ function Grid({ rows, loading, compact, hasProfile, ownedMap, openItemId, onOpen
               <button
                 type="button"
                 className="btn btn-secondary"
-                onClick={() => setFilters({ states: [], owned: false, prime: false, vaulted: false, favorites: false, tab: "all" })}
+                onClick={() => setFilters(noFilters)}
               >
                 {t("empty.clearFilters")}
               </button>

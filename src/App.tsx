@@ -2,6 +2,7 @@
 
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useEffect, useRef } from "react";
+import { InventoryDialog } from "@/components/Inventory";
 import { ItemDrawer } from "@/components/ItemDrawer";
 import { LiveRegion, TooltipLayer } from "@/components/primitives";
 import { SettingsModal } from "@/components/SettingsModal";
@@ -105,6 +106,7 @@ export function App() {
       </div>
       <ItemDrawer />
       <SettingsModal />
+      <InventoryDialog />
       <TooltipLayer />
       <LiveRegion />
     </MotionConfig>

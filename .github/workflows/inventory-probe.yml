@@ -1,4 +1,4 @@
-# Builds the read-only inventory prototype (src-tauri/examples/inventory_probe.rs) and attests it:
+# Builds the read-only inventory probe (src-tauri/examples/inventory_probe.rs) and attests it:
 # GitHub signs a public, dated statement that this exact file came from this exact commit.
 # It is built here, never run, and it is not a release: installed apps don't see it.
 #

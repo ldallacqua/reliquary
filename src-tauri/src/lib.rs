@@ -10,7 +10,11 @@ pub mod market;
 pub mod profile;
 mod updates;
 
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    path::PathBuf,
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use serde_json::Value;
 use tauri::ipc::Channel;
@@ -19,6 +23,7 @@ use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowB
 use crate::{
     catalog::Catalog,
     error::{CmdError, CmdResult},
+    inventory::InventorySnapshot,
     market::{MarketIndex, MarketPrice, MarketState},
     profile::{LogHint, ProfileSnapshot, ProfileState},
     updates::{Step, Updates},
@@ -34,6 +39,8 @@ pub struct AppState {
     agent: ureq::Agent,
     profile: ProfileState,
     market: MarketState,
+    /// Held while the inventory is read: one reading at a time.
+    reading: Mutex<()>,
 }
 
 type Shared<'a> = State<'a, Arc<AppState>>;
@@ -85,6 +92,22 @@ async fn profile_detect() -> LogHint {
     tauri::async_runtime::spawn_blocking(profile::detect_from_log)
         .await
         .unwrap_or(LogHint { log_found: false, display_name: None, account_id: None })
+}
+
+#[tauri::command]
+async fn inventory_cached(state: Shared<'_>) -> CmdResult<Option<InventorySnapshot>> {
+    blocking(&state, |s| Ok(inventory::read_cached(&s.data_dir))).await
+}
+
+/// One read-only pass over the running game, when the player asks (inventory.rs).
+#[tauri::command]
+async fn inventory_read(state: Shared<'_>) -> CmdResult<InventorySnapshot> {
+    blocking(&state, |s| inventory::refresh(&s.data_dir, &s.reading)).await
+}
+
+#[tauri::command]
+async fn inventory_clear(state: Shared<'_>) -> CmdResult<()> {
+    blocking(&state, |s| inventory::clear(&s.data_dir)).await
 }
 
 #[tauri::command]
@@ -264,6 +287,7 @@ pub fn run() {
                 profile: ProfileState::load(&data_dir),
                 market: MarketState::load(&data_dir),
                 agent: http::agent(),
+                reading: Mutex::new(()),
                 data_dir,
             }));
             open_splash(app.handle())?;
@@ -282,6 +306,9 @@ pub fn run() {
             profile_import,
             profile_cooldown,
             profile_detect,
+            inventory_cached,
+            inventory_read,
+            inventory_clear,
             market_index,
             market_price,
             market_cached,

@@ -2,7 +2,7 @@
 //!
 //! Checks that the inventory can be read from the game: one read-only pass, then counts on screen.
 //! It saves nothing, sends nothing, and never prints an account ID or a name. Reading the game's
-//! memory can put the account at risk (AGENTS.md, rule 1): run it only on your own, by choice.
+//! memory can put the account at risk (AGENTS.md, rule 1): run it only when the player asks for it.
 
 #[cfg(windows)]
 fn main() {

@@ -23,6 +23,8 @@ export interface UserData {
   density: Density;
   /** Finished or skipped first-run setup. */
   onboarded: boolean;
+  /** Reading the inventory from the game, off until the player turns it on (checked by inventory.rs too). */
+  inventoryOn: boolean;
 }
 
 const urlLang = typeof location !== "undefined" ? new URLSearchParams(location.search).get("lang") : null;
@@ -37,6 +39,7 @@ const defaults: UserData = {
   favorites: [],
   density: "gallery",
   onboarded: false,
+  inventoryOn: false,
 };
 
 interface UserStore extends UserData {
@@ -59,6 +62,7 @@ const KEYS: (keyof UserData)[] = [
   "favorites",
   "density",
   "onboarded",
+  "inventoryOn",
 ];
 
 let saveTimer: ReturnType<typeof setTimeout> | undefined;

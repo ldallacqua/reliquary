@@ -1,8 +1,9 @@
 # Working on Reliquary
 
 Reliquary is a Windows desktop companion for Warframe, with no ads and no account. Its **Foundry**
-tracks the parts you own for every item, and its **Mastery Helper** says what to build next. Both
-read mastery from the player's public Warframe profile. This file is for anyone, human or AI, about
+shows what you can build and what is missing, and its **Mastery Helper** says what to build next.
+Both read mastery from the player's public Warframe profile. Parts come from the inventory read from
+the running game, if the player turns that on, or from the player's own marks. This file is for anyone, human or AI, about
 to change the code.
 
 **One set of rules for every agent.** Claude, ChatGPT/Codex, Gemini, Copilot, Cursor, Windsurf,
@@ -33,7 +34,9 @@ Read first, in this order:
    - It is off until the player turns it on, after a plain warning that Warframe's terms forbid
      unauthorized programs that collect information about the game, and that the account is at risk.
    - Never hide it from the game or work around its protections. If the game blocks it, it stops.
-   - No test, script or agent runs it on the game: only the player does, by choice.
+   - It reads once per click on **Update inventory**, never by itself: no timer, no reading at a start.
+   - An agent may run it on the game when the player asks for it, never on its own initiative. No test
+     and no automatic script ever does.
 2. **Digital Extremes' profile service is rate-limited by IP.** Bad or repeated requests can block the
    owner's IP from logging into Warframe. Never call it from tests, scripts, loops or "just to check":
    only the app calls it, when the player asks, behind the cooldown in `src-tauri/src/profile.rs`
@@ -42,9 +45,11 @@ Read first, in this order:
 3. **A player's account ID and name are private.** Never commit, log, print or paste one, in code,
    tests, issues or commit messages. Sample data uses made-up names (`Orvane`, `Nyxveil`) and IDs
    that are obviously fake (`0123456789abcdef01234567`).
-4. **Art and data come from the community dataset only**:
-   [WFCD warframe-items](https://github.com/WFCD/warframe-items) (MIT), and prices from
-   [warframe.market](https://warframe.market). No Digital Extremes logo, no Lotus symbol, no game UI
+4. **Art and data come from open community sources**: items and art from
+   [WFCD warframe-items](https://github.com/WFCD/warframe-items) (MIT), the recipes of parts from
+   [warframe-public-export-plus](https://github.com/calamity-inc/warframe-public-export-plus) (MIT), and
+   prices from [warframe.market](https://warframe.market). Another source is fine when these lack
+   something: check its license, and credit it in the README and in Settings. No Digital Extremes logo, no Lotus symbol, no game UI
    copied, and nothing copied from another companion app's look. Reliquary's mark and palette are its
    own (`design/DESIGN.md`, section 2).
 5. **No secret leaves its place.** The updater's signing key lives outside the repository
@@ -87,15 +92,15 @@ Rust build fails with a path error, point Cargo at a short folder before buildin
 
 | Path | What |
 | --- | --- |
-| `src-tauri/src/catalog.rs` | Downloads the WFCD dataset (with ETags) and turns it into the app's catalog: items, parts, relics, resources |
+| `src-tauri/src/catalog.rs` | Downloads the WFCD dataset and the recipes of parts (with ETags) and turns them into the app's catalog: items, parts, relics, resources, recipes |
 | `src-tauri/src/profile.rs` | The public profile: ID validation, the request, parsing, the cooldown guard, the `EE.log` hint |
-| `src-tauri/src/inventory.rs` | The inventory, read from the running game, read-only (rule 1). A prototype: only `examples/inventory_probe.rs` uses it |
+| `src-tauri/src/inventory.rs` | The inventory, read from the running game, read-only (rule 1), and the copy saved in the app's data folder. `examples/inventory_probe.rs` runs one reading outside the app and prints counts |
 | `src-tauri/src/market.rs` | warframe.market: the item index and lowest sell prices, cached |
 | `src-tauri/src/images.rs` | The `wfimg://` protocol: item art from WFCD, cached on disk |
 | `src-tauri/src/lib.rs` | Commands the UI calls, app state, plugins, the splash and the main window |
 | `src-tauri/src/updates.rs` | Updates: installed at a start from the splash, or downloaded while the app runs and offered in the title bar |
 | `installer/` | The installer, Reliquary's own (Rust + WebView2, not NSIS): it carries the app, and its page is `installer/ui/index.html` ([docs/desktop.md](docs/desktop.md#the-installer)) |
-| `src/lib/` | Logic without UI: mastery math, Foundry filters, the helper's strategies, i18n, stores, the backend bridge (`backend.ts`) and its browser mock (`mock.ts`) |
+| `src/lib/` | Logic without UI: mastery math, what can be built (`craft.ts`), Foundry filters, the helper's strategies, i18n, stores, the backend bridge (`backend.ts`) and its browser mock (`mock.ts`) |
 | `src/components/`, `src/views/` | The UI: title bar, cards, drawer, settings; Foundry, Mastery, Onboarding |
 | `src/styles/` | `tokens.css` (design tokens), `app.css` (components), `extra.css` (additions). Tailwind 4 is loaded too |
 | `design/` | The design spec, tokens, motion presets, copy, and the HTML prototype the UI was built from |
@@ -111,7 +116,8 @@ Rust build fails with a path error, point Cargo at a short folder before buildin
 - **Data:** the catalog is built from WFCD's JSON files (refreshed when their ETags change) and kept
   in the app's data folder (`%APPDATA%\io.github.ldallacqua.reliquary`). The profile gives XP per
   item; mastery comes from it with the rules in `src/lib/mastery.ts`. Part marks are the player's,
-  stored locally (`userdata_load` / `userdata_save`).
+  stored locally (`userdata_load` / `userdata_save`). With the inventory on, its amounts replace the
+  marks on every screen; the marks are kept, and come back when it is turned off.
 - **State:** TanStack Query for everything the backend returns, zustand for the player's own data
   (`store.ts`) and the UI (`ui.ts`).
 - **Motion:** `motion` (Framer Motion), with presets in `src/lib/motion.ts`. Every animation honors
@@ -119,7 +125,8 @@ Rust build fails with a path error, point Cargo at a short folder before buildin
 - **Browser preview:** outside Tauri, `backend.ts` uses `mock.ts`. URL parameters pick a state:
   `?scenario=` (`synced`, `midgame`, `fresh`, `skipped`, `sync-error`, `catalog-error`, `loading`,
   `all-mastered`, `empty-log`), `?view=`, `?strategy=`, `?open=<item name>`, `?search=`,
-  `?settings=1`, `?lang=en|pt-BR`, `?update=<version>` (an update waiting).
+  `?filter=buildable,almost`, `?inventory=` (`on`, `new`, `reading`, `closed`, `denied`, `missing`,
+  `ask`), `?settings=1`, `?lang=en|pt-BR`, `?update=<version>` (an update waiting).
 
 ## Checking a change
 

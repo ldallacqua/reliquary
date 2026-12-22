@@ -128,3 +128,49 @@ textarea.field { height: auto; padding: 8px 10px; resize: vertical; line-height:
 .howto code { font-family: var(--font-mono); font-size: 11.5px; color: var(--fg-1); background: var(--void-750); border: 1px solid var(--line-1); border-radius: 4px; padding: 0 4px; }
 .howto .howto-warn { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; font-size: 12px; line-height: 18px; color: var(--gold-300); }
 .howto .howto-warn .i { flex: none; margin-top: 3px; }
+
+/* The inventory read from the game (Inventory.tsx): the button in the Foundry's header and the warning. */
+.inv-btn { display: inline-flex; align-items: center; gap: 7px; flex: none; height: 34px; padding: 0 12px 0 10px; border-radius: 8px; font-size: 12.5px; font-weight: 500; white-space: nowrap; color: var(--fg-2); border: 1px solid var(--line-2); transition: border-color .16s, color .16s, background-color .16s; }
+.inv-btn:hover { color: var(--fg-1); border-color: var(--line-3); }
+.inv-btn:focus-visible { outline: 2px solid var(--lumen-400); outline-offset: 2px; }
+.inv-btn.is-on { color: var(--fg-1); border-color: rgb(70 217 144 / .34); background: rgb(70 217 144 / .07); }
+.inv-btn.is-on .i { color: var(--verdant-300); }
+.inv-btn.is-on:hover { border-color: rgb(70 217 144 / .55); }
+.inv-btn.is-warn { border-color: rgb(247 169 68 / .4); background: rgb(247 169 68 / .08); }
+.inv-btn.is-warn .i { color: var(--amber-300); }
+.inv-btn:disabled { cursor: progress; color: var(--fg-2); }
+.inv-modal { width: min(520px, 100%); }
+.inv-modal .modal-b { padding: 16px 22px 20px; font-size: 13.5px; line-height: 20px; color: var(--fg-2); }
+.inv-modal .modal-b p { margin: 0; }
+.inv-modal ul { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.inv-modal li { display: flex; gap: 10px; }
+.inv-modal li .i { flex: none; margin-top: 2px; color: var(--verdant-300); }
+.inv-risk { display: flex; gap: 12px; margin-top: 18px; padding: 12px 14px; border-radius: 8px; border: 1px solid rgb(247 169 68 / .34); background: rgb(247 169 68 / .08); }
+.inv-risk > .i { flex: none; margin-top: 1px; color: var(--amber-300); }
+.inv-risk b { display: block; margin-bottom: 3px; font-weight: 600; color: var(--amber-300); }
+.inv-modal .up-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 20px; }
+
+/* Parts from the inventory: shown, not marked by hand. */
+.chip.is-read { cursor: default; }
+.chip.is-read:hover, .chip.is-read:active { transform: none; }
+.card .chip.is-read { cursor: pointer; }
+.chip[data-part="buildable"] { border-style: dashed; border-color: rgb(70 217 144 / .6); }
+.chip[data-part="building"] { border-style: dashed; border-color: rgb(54 209 238 / .55); }
+.chip[data-part="blueprint"] { border-style: dashed; border-color: var(--line-3); }
+.c-state .st-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.st-building { color: var(--lumen-300); font-weight: 600; }
+.st-almost { color: var(--gold-200); }
+.craft-line { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 8px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line-1); background: var(--s3); font-size: 12.5px; line-height: 18px; color: var(--fg-2); }
+.craft-line .i { flex: none; margin-top: 1px; color: var(--fg-3); }
+.craft-line[data-craft="ready"] { color: var(--verdant-300); border-color: rgb(70 217 144 / .34); background: rgb(70 217 144 / .07); }
+.craft-line[data-craft="building"] { color: var(--lumen-300); border-color: rgb(54 209 238 / .3); background: rgb(54 209 238 / .06); }
+.craft-line[data-craft="almost"] { color: var(--gold-200); border-color: rgb(221 178 89 / .32); background: rgb(221 178 89 / .07); }
+.craft-line[data-craft="ready"] .i, .craft-line[data-craft="building"] .i, .craft-line[data-craft="almost"] .i { color: inherit; }
+.have { font-size: 13px; font-weight: 600; color: var(--fg-3); white-space: nowrap; }
+.res-line b.ok, .have.ok { color: var(--verdant-300); }
+.res-line b.short { color: var(--amber-300); }
+.comp > .recipe { grid-column: 2 / 4; margin-top: 4px; }
+.recipe .res-line { padding-top: 2px; }
+.recipe-note { font-size: 12px; color: var(--fg-2); }
+.recipe-note[data-part="buildable"] { color: var(--verdant-300); font-weight: 600; }
+.recipe-note[data-part="building"] { color: var(--lumen-300); font-weight: 600; }

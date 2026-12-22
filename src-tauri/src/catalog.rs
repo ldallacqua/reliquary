@@ -1,11 +1,12 @@
 //! The item catalog: every masterable item with its parts and where they drop.
 //!
-//! Source: the community-maintained WFCD `warframe-items` dataset (raw JSON on GitHub). The files
-//! are downloaded with ETags, cached on disk and reduced to the small shape the UI needs, so a
-//! warm start reads one ~2 MB file and never touches the network.
+//! Sources, both community-maintained and MIT: the WFCD `warframe-items` dataset, and the recipes of
+//! `warframe-public-export-plus`, because WFCD leaves out how parts are built. The files (raw JSON
+//! on GitHub) are downloaded with ETags, cached on disk and reduced to the small shape the UI needs,
+//! so a warm start reads one ~2 MB file and never touches the network.
 
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     path::{Path, PathBuf},
 };
 
@@ -18,6 +19,9 @@ use crate::{
 };
 
 const BASE_URL: &str = "https://raw.githubusercontent.com/WFCD/warframe-items/master/data/json/";
+const RECIPES_URL: &str = "https://raw.githubusercontent.com/calamity-inc/warframe-public-export-plus/senpai/";
+/// Every blueprint's recipe, by the blueprint's type. Only part recipes are taken from it.
+const RECIPES_FILE: &str = "ExportRecipes";
 
 /// Files that hold masterable items, in the order categories are resolved.
 const ITEM_FILES: &[&str] = &[
@@ -38,7 +42,7 @@ const ITEM_FILES: &[&str] = &[
 const AUX_FILES: &[&str] = &["Components", "Relics", "Resources"];
 
 /// Bump when the catalog shape changes so stale caches are rebuilt.
-pub const CATALOG_VERSION: u32 = 1;
+pub const CATALOG_VERSION: u32 = 2;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -46,6 +50,27 @@ pub struct Catalog {
     pub version: u32,
     pub built_at: u64,
     pub items: Vec<Item>,
+    /// How to build the parts and resources that are themselves built, by their type.
+    pub recipes: BTreeMap<String, Recipe>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Recipe {
+    pub blueprint: String,
+    pub credits: u64,
+    pub secs: u64,
+    /// How many one build gives.
+    pub makes: u64,
+    pub ingredients: Vec<Ingredient>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Ingredient {
+    pub id: String,
+    pub name: String,
+    pub count: u64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -104,18 +129,19 @@ pub struct Source {
 
 /// Downloads every source file, reusing the cached copy when the server says it is unchanged
 /// (or when the network fails and a cached copy exists). Returns the parsed files and whether
-/// any of them changed.
+/// any of them changed. The recipes may be missing: everything else works without them.
 pub fn fetch_sources(agent: &ureq::Agent, raw_dir: &Path) -> CmdResult<(HashMap<String, Value>, bool)> {
     std::fs::create_dir_all(raw_dir)?;
-    let names: Vec<&str> = ITEM_FILES.iter().chain(AUX_FILES).copied().collect();
+    let sources: Vec<(&str, &str)> =
+        ITEM_FILES.iter().chain(AUX_FILES).map(|name| (BASE_URL, *name)).chain([(RECIPES_URL, RECIPES_FILE)]).collect();
 
     type Download = (String, CmdResult<(Vec<u8>, bool)>);
     let results: Vec<Download> = std::thread::scope(|scope| {
-        let handles: Vec<_> = names
+        let handles: Vec<_> = sources
             .iter()
-            .map(|name| {
+            .map(|(base, name)| {
                 let agent = agent.clone();
-                scope.spawn(move || (name.to_string(), fetch_one(&agent, raw_dir, name)))
+                scope.spawn(move || (name.to_string(), fetch_one(&agent, base, raw_dir, name)))
             })
             .collect();
         handles.into_iter().map(|h| h.join().expect("download thread panicked")).collect()
@@ -124,7 +150,13 @@ pub fn fetch_sources(agent: &ureq::Agent, raw_dir: &Path) -> CmdResult<(HashMap<
     let mut files = HashMap::new();
     let mut changed = false;
     for (name, result) in results {
-        let (bytes, file_changed) = result?;
+        let (bytes, file_changed) = match result {
+            Err(e) if name == RECIPES_FILE => {
+                eprintln!("catalog: no part recipes: {e}");
+                continue;
+            }
+            other => other?,
+        };
         changed |= file_changed;
         let value: Value = serde_json::from_slice(&bytes)
             .map_err(|e| CmdError::data(format!("{name}.json is not valid JSON: {e}")))?;
@@ -133,12 +165,12 @@ pub fn fetch_sources(agent: &ureq::Agent, raw_dir: &Path) -> CmdResult<(HashMap<
     Ok((files, changed))
 }
 
-fn fetch_one(agent: &ureq::Agent, raw_dir: &Path, name: &str) -> CmdResult<(Vec<u8>, bool)> {
+fn fetch_one(agent: &ureq::Agent, base_url: &str, raw_dir: &Path, name: &str) -> CmdResult<(Vec<u8>, bool)> {
     let path = raw_dir.join(format!("{name}.json"));
     let etag_path = raw_dir.join(format!("{name}.etag"));
     let cached = path.exists();
 
-    let mut request = agent.get(format!("{BASE_URL}{name}.json"));
+    let mut request = agent.get(format!("{base_url}{name}.json"));
     if cached && let Ok(etag) = std::fs::read_to_string(&etag_path) {
         request = request.header("If-None-Match", etag.trim());
     }
@@ -466,7 +498,62 @@ pub fn build(files: &HashMap<String, Value>) -> CmdResult<Catalog> {
     }
 
     items.sort_by(|a, b| a.name.cmp(&b.name));
-    Ok(Catalog { version: CATALOG_VERSION, built_at: now_ms(), items })
+    let name_of = |id: &str| {
+        [&parts, &resources, &everything].iter().find_map(|table| s(table.get(id)?, "name")).map(str::to_owned)
+    };
+    let recipes = part_recipes(files.get(RECIPES_FILE), &items, name_of);
+    Ok(Catalog { version: CATALOG_VERSION, built_at: now_ms(), items, recipes })
+}
+
+/// The recipes of what the items are made of, when that is built too (a chassis, a Fieldron).
+/// Whole items used as an ingredient have their own entry in the catalog, so they are left out.
+fn part_recipes(
+    table: Option<&Value>,
+    items: &[Item],
+    name_of: impl Fn(&str) -> Option<String>,
+) -> BTreeMap<String, Recipe> {
+    let Some(table) = table.and_then(Value::as_object) else { return BTreeMap::new() };
+    let needed: std::collections::HashSet<&str> = items
+        .iter()
+        .flat_map(|i| &i.components)
+        .filter(|c| c.kind == "part" || c.kind == "resource")
+        .map(|c| c.id.as_str())
+        .collect();
+
+    let mut recipes: BTreeMap<String, Recipe> = BTreeMap::new();
+    for (blueprint, entry) in table {
+        let Some(result) = s(entry, "resultType").filter(|id| needed.contains(id)) else { continue };
+        let ingredients: Vec<Ingredient> = entry
+            .get("ingredients")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|i| {
+                let id = s(i, "ItemType")?;
+                Some(Ingredient {
+                    id: id.to_owned(),
+                    name: name_of(id).unwrap_or_else(|| pretty_last_segment(id)),
+                    count: u(i, "ItemCount").unwrap_or(1),
+                })
+            })
+            .collect();
+        // Two blueprints may claim one part, by a slip in the data: the one named after it is right.
+        let named_after = blueprint.strip_suffix("Blueprint") == Some(result);
+        if ingredients.is_empty() || (recipes.contains_key(result) && !named_after) {
+            continue;
+        }
+        recipes.insert(
+            result.to_owned(),
+            Recipe {
+                blueprint: blueprint.clone(),
+                credits: u(entry, "buildPrice").unwrap_or(0),
+                secs: u(entry, "buildTime").unwrap_or(0),
+                makes: u(entry, "num").unwrap_or(1).max(1),
+                ingredients,
+            },
+        );
+    }
+    recipes
 }
 
 /// What a recipe ingredient is, from its path and name.
@@ -583,6 +670,48 @@ mod tests {
         assert_eq!(relic_base("Lephantis"), None);
         assert_eq!(relic_name_base("Axi A1 Exceptional"), "Axi A1");
         assert_eq!(relic_name_base("Requiem I Intact"), "Requiem I");
+    }
+
+    #[test]
+    fn recipes_of_parts() {
+        let component = |id: &str, kind: &str| Component {
+            id: id.into(),
+            name: "Part".into(),
+            image: None,
+            count: 1,
+            kind: kind.into(),
+            tradable: false,
+            ducats: None,
+            sources: Vec::new(),
+        };
+        let item: Item = serde_json::from_value(serde_json::json!({
+            "id": "/X", "name": "X", "category": "warframe", "kind": "", "masteryReq": 0, "maxRank": 30,
+            "prime": false, "vaulted": false,
+            "components": [component("/XChassisComponent", "part"), component("/XBarrel", "part"), component("/Bolto", "item")],
+        }))
+        .unwrap();
+        let ore = |count: u64| serde_json::json!([{ "ItemType": "/Items/RedOre", "ItemCount": count }]);
+        let table = serde_json::json!({
+            "/XChassisBlueprint": { "resultType": "/XChassisComponent", "buildPrice": 15000, "buildTime": 43200, "num": 1, "ingredients": ore(300) },
+            "/XBarrelBlueprint": { "resultType": "/XBarrel", "buildPrice": 1, "buildTime": 2, "num": 1, "ingredients": ore(5) },
+            "/XStockBlueprint": { "resultType": "/XBarrel", "buildPrice": 1, "buildTime": 2, "num": 1, "ingredients": ore(9) },
+            "/BoltoBlueprint": { "resultType": "/Bolto", "ingredients": ore(1) },
+            "/UnrelatedBlueprint": { "resultType": "/Unrelated", "ingredients": ore(1) },
+        });
+        let recipes = part_recipes(Some(&table), std::slice::from_ref(&item), |id| (id == "/Items/Named").then(|| "Named".into()));
+        assert_eq!(recipes.keys().collect::<Vec<_>>(), ["/XBarrel", "/XChassisComponent"]);
+        assert_eq!(recipes["/XBarrel"].blueprint, "/XBarrelBlueprint");
+        assert_eq!(
+            recipes["/XChassisComponent"],
+            Recipe {
+                blueprint: "/XChassisBlueprint".into(),
+                credits: 15000,
+                secs: 43200,
+                makes: 1,
+                ingredients: vec![Ingredient { id: "/Items/RedOre".into(), name: "Red Ore".into(), count: 300 }],
+            }
+        );
+        assert!(part_recipes(None, &[item], |_| None).is_empty());
     }
 
     #[test]

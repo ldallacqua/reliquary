@@ -375,7 +375,16 @@ Heights: 34 px (default) and 28 px (`sm`); radius 7. Transitions use the `spring
   - **On:** a tint and border in the filter's own tone (lumen / gold / verdant / vault / neutral), and a 12 px check slides in from 0 width (`spring.snap`).
   - **Press:** scale .95.
   - Logic: state chips are OR'd among themselves, everything else is AND.
-- **Right cluster:** the "Parts: marked by you" hint (`CircleCheck` in verdant + text, with a tooltip explaining manual tracking), the result count (`29 items`, tabular), the **Sort** menu (Name, Mastery state, Parts owned, MR requirement) and the **density** segmented control (Gallery ▦ / Compact ☰, with a porcelain thumb that slides).
+- **Inventory button** (`<InventoryButton>`, 34 px, between the tabs and the search):
+
+  | State | Look |
+  |---|---|
+  | Off | neutral, `PackageSearch` + "Read my inventory". Opens the warning (§8.14). The tooltip explains marking by hand |
+  | On | verdant border, `PackageOpen` + "Update inventory". The tooltip says when it was read, and when the game itself last updated the amounts |
+  | Reading | disabled, a spinner + "Reading…" |
+  | Failed | amber, `TriangleAlert`. A popover anchored to it says what to do, with "Try again" |
+- **Filters with the inventory on:** "Can build now" (verdant) and "One thing short" (gold) take the place of "Has owned parts". Those two are OR'd.
+- **Right cluster:** the result count (`29 items`, tabular), the **Sort** menu (Name, Mastery state, Parts owned, MR requirement) and the **density** segmented control (Gallery ▦ / Compact ☰, with a porcelain thumb that slides).
 
 ### 8.4 Item card (`<ItemCard>`): gallery 244 / 264 px, compact 76 px
 
@@ -409,6 +418,8 @@ Heights: 34 px (default) and 28 px (`sm`); radius 7. Transitions use the `spring
   | Leveling | a 38 px lumen mini bar + "Rank 17/30" in lumen-300 | "2,600 MP left" |
   | Not mastered | "Not mastered" in `fg-3` | "+6,000 MP" in gold-200 Oxanium |
   | Ready to build | `Hammer` + "Ready to build" in verdant-300 600 | (overrides "not mastered") |
+
+  With the inventory on, "not mastered" also gives way to, in this order: "Being built" (`Hourglass`, lumen-300), "In your arsenal", "Missing: Lex 1/2" or "Build first: Neuroptics" when one thing is short (gold-200), and "Missing: Blueprint" (`fg-3`). These show without a profile too.
 
 - **Card states:**
 
@@ -452,6 +463,7 @@ Heights: 34 px (default) and 28 px (`sm`); radius 7. Transitions use the `spring
   4. The badge pops from scale 0 to 1 (`spring.pop`), then the check path draws (`pathLength` 0→1, 220 ms, 60 ms delay).
   5. The card's count `3/4` bumps (scale 1.35 → 1, `spring.pop`).
   6. If this completes the set: a **forge sweep** (a conic verdant highlight) runs once around the card border (950 ms), the state line swaps to "⚒ Ready to build" (a slide up with `spring.ui`; the hammer rotates −35° → +12° → 0), and the card gains the ready glow.
+- **From the inventory** the chip is not a button: it shows the amount and marks nothing, and a click on a card opens the drawer. A missing part has a dashed border when it can be built now (verdant), is being built (lumen) or only has its blueprint (`line-3`).
 - Cycle on click: 0 → 1 → … → n → 0. Unmarking has no ping.
 - Persist immediately (optimistic). Debounce the disk write by 300 ms.
 - Announce changes in a polite live region ("Neuroptics marked as owned").
@@ -502,6 +514,8 @@ An overlay from the right, below the title bar (`top: 52px`), with a scrim (`voi
   - Relic pills sit on the full width below.
   - Up to 6 relic sources are shown; there's a "+n" if more.
   - Non-relic sources show a source pill ("Market blueprint · 30,000 credits", "Dojo · Energy Lab", "Jackal · Venus 38.7%").
+- **How to build a part:** a part that is still missing lists its credits, resources and time.
+- **With the inventory on:** the section note says "From your inventory · 6 min ago". A line above the rows says what is missing, or that everything is there. Every amount reads have/need, verdant when it is enough and amber when it isn't, and the own toggles and the footer's mark buttons are gone.
 - **Relic pill:** 22 px, a diamond in the rarity color, the relic name (11.5/500) and the rarity word (10.5/600 in the rarity-fg color).
 
   | Variant | Look |
@@ -633,8 +647,13 @@ On success, a **found card** rises in (brass border, seal + name + "MR 24 · 1,5
 | Language | segmented: English (US) / Português (Brasil). Switches instantly, no restart |
 | Profile | radio cards: **Find automatically** (shows the EE.log path in mono and "Account found · Nyxveil" in verdant) / **Account ID** (24-char field, validated inline) |
 | Data | Refresh profile (On launch / Every 30 min / Manually) · Item data ("Updated Dec 13, 2026" + Refresh now) · **Clear all part marks** (danger, two-step) |
+| Inventory | Read from the game: off / on and when it was read · **Turn on…** (opens §8.14) / **Turn off** (deletes the saved inventory; the player's marks come back) |
 | Motion | Follow Windows / Reduced / Full |
 | About | version + data sources + "not affiliated with Digital Extremes" |
+
+### 8.14 Inventory warning (`<InventoryDialog>`)
+
+A 520 px modal, shown before the inventory can be turned on. It says what happens on a click, three facts with verdant checks (it only reads; never the account ID, name or login; it stays on this PC), then the risk in an amber box. "Not now" is the primary button, and the one that turns it on is secondary. Accepting doesn't read anything: the player clicks **Update inventory** for that.
 
 ---
 

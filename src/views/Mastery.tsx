@@ -8,6 +8,7 @@ import {
   Gem,
   Hammer,
   HandCoins,
+  Hourglass,
   Package,
   RotateCcw,
   Sparkles,
@@ -17,11 +18,11 @@ import {
 } from "lucide-react";
 import { animate, AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { PartChip } from "@/components/ItemCard";
+import { missingText, PartChip } from "@/components/ItemCard";
 import { RelicTag } from "@/components/ItemDrawer";
 import { Popover, Seal, usePopover } from "@/components/primitives";
 import { backend, imgUrl } from "@/lib/backend";
-import { useAppData } from "@/lib/data";
+import { useAppData, useObtained, useOwned } from "@/lib/data";
 import type { FoundryRow } from "@/lib/foundry";
 import {
   isBuildPart,
@@ -116,7 +117,7 @@ export function errorText(t: ReturnType<typeof useI18n>["t"], e: { code: string;
 function Helper({ catalog, rows, byId }: { catalog: Catalog; rows: FoundryRow[]; byId: Map<string, FoundryRow> }) {
   const { t } = useI18n();
   const { profile } = useAppData();
-  const owned = useUser((s) => s.owned);
+  const owned = useObtained();
   const strategy = useUi((s) => s.strategy);
   const setStrategy = useUi((s) => s.setStrategy);
   const index = useMarketIndex();
@@ -124,19 +125,28 @@ function Helper({ catalog, rows, byId }: { catalog: Catalog; rows: FoundryRow[];
   const summary = useMemo(() => summarize(catalog, profile.data), [catalog, profile.data]);
   const ctx = useMemo(() => ({ catalog, profile: profile.data, owned }), [catalog, profile.data, owned]);
   const lists = useMemo(() => {
-    const finish = startedItems(ctx);
-    const readyIds = new Set(rows.filter((r) => r.ready && r.item.masteryReq <= summary.mr).map((r) => r.item.id));
-    const ready = rows
-      .filter((r) => readyIds.has(r.item.id))
-      .map<Suggestion>((r) => ({ item: r.item, progress: r.progress, gain: r.progress.remaining, reason: "market-blueprint" }));
-    const buy = marketItems(ctx).filter((s) => !readyIds.has(s.item.id));
-    const relics = relicItems(ctx);
-    const plat = platinumItems(ctx, index.data);
-    return { finish, ready, buy, relics, plat };
+    const pick = (reason: Suggestion["reason"], test: (r: FoundryRow) => boolean) =>
+      rows
+        .filter((r) => r.progress.state === "unranked" && r.item.masteryReq <= summary.mr && test(r))
+        .map<Suggestion>((r) => ({ item: r.item, progress: r.progress, gain: r.progress.remaining, reason }));
+    // Built and never used: as good as started.
+    const unused = pick("finish-leveling", (r) => !!r.craft?.inArsenal);
+    const ready = pick("market-blueprint", (r) => r.ready);
+    const building = pick("market-blueprint", (r) => !r.craft?.inArsenal && r.craft?.state === "building");
+    const short = pick("market-blueprint", (r) => !r.craft?.inArsenal && r.craft?.state === "almost");
+    const almost = [...building, ...short];
+    // Nothing left to buy or find for these.
+    const have = new Set([...unused, ...ready, ...building].map((s) => s.item.id));
+    const listed = new Set([...have, ...short.map((s) => s.item.id)]);
+    const finish = [...startedItems(ctx), ...unused];
+    const buy = marketItems(ctx).filter((s) => !listed.has(s.item.id));
+    const relics = relicItems(ctx).filter((s) => !have.has(s.item.id));
+    const plat = platinumItems(ctx, index.data).filter((s) => !have.has(s.item.id));
+    return { finish, ready, almost, buy, relics, plat };
   }, [ctx, rows, summary.mr, index.data]);
 
   const counts: Record<Strategy, number> = {
-    easy: lists.finish.length + lists.ready.length + lists.buy.length,
+    easy: lists.finish.length + lists.ready.length + lists.almost.length + lists.buy.length,
     relics: lists.relics.length,
     platinum: lists.plat.length,
   };
@@ -331,7 +341,9 @@ function HelperRow({ s, row, why, cost, state, list, index }: RowProps) {
   const { t, num, one } = useI18n();
   const art = imgUrl(s.item.image);
   const pop = usePopover();
-  const owned = useUser((st) => st.owned[s.item.id]);
+  const owned = useOwned()[s.item.id];
+  const craft = row?.craft ?? null;
+  const partsTitle = t(craft ? "r.partsInv" : "r.partsTitle");
   const parts = s.item.components.filter(isBuildPart);
   const open = () => useUi.getState().openItem(s.item.id, { list });
   return (
@@ -367,7 +379,7 @@ function HelperRow({ s, row, why, cost, state, list, index }: RowProps) {
               className="btn btn-secondary btn-sm"
               aria-haspopup="dialog"
               aria-expanded={pop.open}
-              data-tip={t("r.partsTitle")}
+              data-tip={partsTitle}
               onClick={pop.toggle}
             >
               <Package className="i i-sm" />
@@ -375,14 +387,14 @@ function HelperRow({ s, row, why, cost, state, list, index }: RowProps) {
                 {row?.partsOwned ?? 0}/{row?.partsTotal ?? parts.length}
               </span>
             </button>
-            <Popover anchor={pop.ref} open={pop.open} onClose={pop.close} className="parts" label={t("r.partsTitle")}>
+            <Popover anchor={pop.ref} open={pop.open} onClose={pop.close} className="parts" label={partsTitle}>
               <div className="mh" style={{ padding: 0 }}>
-                {t("r.partsTitle")}
+                {partsTitle}
               </div>
               <div className="parts-grid">
                 {parts.map((c) => (
                   <div key={c.id} className="pg-item">
-                    <PartChip itemId={s.item.id} itemName={s.item.name} comp={c} owned={owned?.[c.id] ?? 0} />
+                    <PartChip itemId={s.item.id} itemName={s.item.name} comp={c} owned={owned?.[c.id] ?? 0} craft={craft} />
                     <PartLabel name={c.name} count={c.count} />
                   </div>
                 ))}
@@ -454,9 +466,10 @@ function EmptyStrategy({ text }: { text: string }) {
 
 /* ─────────────── Easy ─────────────── */
 
-function EasyList({ lists, byId }: { lists: { finish: Suggestion[]; ready: Suggestion[]; buy: Suggestion[] }; byId: Map<string, FoundryRow> }) {
-  const { t, num } = useI18n();
-  const ids = [...lists.finish, ...lists.ready, ...lists.buy].map((s) => s.item.id);
+function EasyList({ lists, byId }: { lists: Record<"finish" | "ready" | "almost" | "buy", Suggestion[]>; byId: Map<string, FoundryRow> }) {
+  const i18n = useI18n();
+  const { t, num } = i18n;
+  const ids = [...lists.finish, ...lists.ready, ...lists.almost, ...lists.buy].map((s) => s.item.id);
   if (!ids.length) return <EmptyStrategy text={t("mh.empty.easy")} />;
   let i = 0;
   return (
@@ -474,12 +487,16 @@ function EasyList({ lists, byId }: { lists: { finish: Suggestion[]; ready: Sugge
                 index={i++}
                 state="leveling"
                 why={
-                  <span className="w1">
-                    <span className="mini-mbar">
-                      <i style={{ width: `${(s.progress.rank / s.item.maxRank) * 100}%` }} />
+                  s.progress.state === "unranked" ? (
+                    <span className="w1">{t("w.arsenal")}</span>
+                  ) : (
+                    <span className="w1">
+                      <span className="mini-mbar">
+                        <i style={{ width: `${(s.progress.rank / s.item.maxRank) * 100}%` }} />
+                      </span>
+                      {t("w.level", { r: s.progress.rank, m: s.item.maxRank })}
                     </span>
-                    {t("w.level", { r: s.progress.rank, m: s.item.maxRank })}
-                  </span>
+                  )
                 }
                 cost={<span className="cr free">{t("c.free")}</span>}
               />
@@ -498,7 +515,7 @@ function EasyList({ lists, byId }: { lists: { finish: Suggestion[]; ready: Sugge
               why={
                 <span className="w1 st-ready">
                   <Hammer className="i" />
-                  {t("w.ready")}
+                  {t(byId.get(s.item.id)?.craft ? "w.readyInv" : "w.ready")}
                 </span>
               }
               cost={
@@ -513,6 +530,43 @@ function EasyList({ lists, byId }: { lists: { finish: Suggestion[]; ready: Sugge
               }
             />
           ))}
+        </Group>
+        <Group title={t("g.almost")} icon={<Package className="i i-xs" />} count={lists.almost.length}>
+          <Capped
+            items={lists.almost}
+            render={(s) => {
+              const craft = byId.get(s.item.id)!.craft!;
+              return (
+                <HelperRow
+                  key={s.item.id}
+                  s={s}
+                  row={byId.get(s.item.id)}
+                  list={ids}
+                  index={i++}
+                  why={
+                    craft.state === "building" ? (
+                      <span className="w1 st-building">
+                        <Hourglass className="i" />
+                        {t("st.building")}
+                      </span>
+                    ) : (
+                      <span className="w1 st-almost">{missingText(i18n, craft)}</span>
+                    )
+                  }
+                  cost={
+                    craft.state === "building" ? (
+                      <span className="cr free">{t("c.free")}</span>
+                    ) : (
+                      <>
+                        <span className="cr nums">{num(s.item.buildCredits ?? 0)}</span>
+                        <small>{t("c.credits")}</small>
+                      </>
+                    )
+                  }
+                />
+              );
+            }}
+          />
         </Group>
         <Group title={t("g.buy")} icon={<Store className="i i-xs" />} count={lists.buy.length}>
           <Capped

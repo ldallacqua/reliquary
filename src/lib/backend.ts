@@ -6,6 +6,7 @@ import * as mock from "./mock";
 import type {
   Catalog,
   CmdError,
+  InventorySnapshot,
   LogHint,
   MarketIndex,
   MarketPrice,
@@ -39,6 +40,11 @@ export const backend = {
     isTauri ? call("profile_import", { raw }) : mock.profileImport(raw),
   profileCooldown: (): Promise<number | null> => (isTauri ? call("profile_cooldown") : mock.profileCooldown()),
   profileDetect: (): Promise<LogHint> => (isTauri ? call("profile_detect") : mock.profileDetect()),
+
+  inventoryCached: (): Promise<InventorySnapshot | null> => (isTauri ? call("inventory_cached") : mock.inventoryCached()),
+  /** One read-only pass over the running game. Refused unless the player turned it on. */
+  inventoryRead: (): Promise<InventorySnapshot> => (isTauri ? call("inventory_read") : mock.inventoryRead()),
+  inventoryClear: (): Promise<void> => (isTauri ? call("inventory_clear") : mock.inventoryClear()),
 
   marketIndex: (): Promise<MarketIndex> => (isTauri ? call("market_index") : mock.marketIndex()),
   marketPrice: (slug: string): Promise<MarketPrice> =>

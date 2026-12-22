@@ -3,12 +3,14 @@
 
 pub mod catalog;
 pub mod error;
+pub mod gamelog;
 pub mod http;
 mod images;
 pub mod inventory;
 pub mod market;
 pub mod profile;
 mod updates;
+mod watcher;
 
 use std::{
     path::PathBuf,
@@ -27,6 +29,7 @@ use crate::{
     market::{MarketIndex, MarketPrice, MarketState},
     profile::{LogHint, ProfileSnapshot, ProfileState},
     updates::{Step, Updates},
+    watcher::{Hearing, Watcher},
 };
 
 /// How long the main window may take to say its first screen is drawn before it is shown anyway.
@@ -39,8 +42,9 @@ pub struct AppState {
     agent: ureq::Agent,
     profile: ProfileState,
     market: MarketState,
-    /// Held while the inventory is read: one reading at a time.
-    reading: Mutex<()>,
+    /// Held while the inventory is saved or deleted.
+    saving: Mutex<()>,
+    watcher: Watcher,
 }
 
 type Shared<'a> = State<'a, Arc<AppState>>;
@@ -99,15 +103,20 @@ async fn inventory_cached(state: Shared<'_>) -> CmdResult<Option<InventorySnapsh
     blocking(&state, |s| Ok(inventory::read_cached(&s.data_dir))).await
 }
 
-/// One read-only pass over the running game, when the player asks (inventory.rs).
+/// Whether the arrival of the inventory can be noticed now (watcher.rs). The readings themselves
+/// reach the UI as `inventory` events.
 #[tauri::command]
-async fn inventory_read(state: Shared<'_>) -> CmdResult<InventorySnapshot> {
-    blocking(&state, |s| inventory::refresh(&s.data_dir, &s.reading)).await
+fn inventory_hearing(state: Shared<'_>) -> Hearing {
+    state.watcher.hearing()
 }
 
 #[tauri::command]
 async fn inventory_clear(state: Shared<'_>) -> CmdResult<()> {
-    blocking(&state, |s| inventory::clear(&s.data_dir)).await
+    blocking(&state, |s| {
+        let _one_at_a_time = s.saving.lock().unwrap_or_else(|e| e.into_inner());
+        inventory::clear(&s.data_dir)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -136,8 +145,12 @@ async fn userdata_load(state: Shared<'_>) -> CmdResult<Value> {
 
 #[tauri::command]
 async fn userdata_save(state: Shared<'_>, data: Value) -> CmdResult<()> {
-    blocking(&state, move |s| http::write_atomic(&s.data_dir.join("user.json"), &serde_json::to_vec_pretty(&data)?))
-        .await
+    blocking(&state, move |s| {
+        http::write_atomic(&s.data_dir.join("user.json"), &serde_json::to_vec_pretty(&data)?)?;
+        s.watcher.turn(data["inventoryOn"] == true);
+        Ok(())
+    })
+    .await
 }
 
 /// Asked by the splash, first thing at every start (docs/desktop.md, "Starting"): an update found
@@ -283,13 +296,17 @@ pub fn run() {
                 None => app.path().app_data_dir()?,
             };
             std::fs::create_dir_all(&data_dir)?;
+            let watcher = Watcher::default();
+            watcher.turn(inventory::turned_on(&data_dir));
             app.manage(Arc::new(AppState {
                 profile: ProfileState::load(&data_dir),
                 market: MarketState::load(&data_dir),
                 agent: http::agent(),
-                reading: Mutex::new(()),
+                saving: Mutex::new(()),
+                watcher,
                 data_dir,
             }));
+            watcher::start(app.handle());
             open_splash(app.handle())?;
             Ok(())
         })
@@ -307,7 +324,7 @@ pub fn run() {
             profile_cooldown,
             profile_detect,
             inventory_cached,
-            inventory_read,
+            inventory_hearing,
             inventory_clear,
             market_index,
             market_price,

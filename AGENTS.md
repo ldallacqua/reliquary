@@ -25,8 +25,8 @@ Read first, in this order:
 
 1. **Read only. Never write to the game.** Reliquary is not a cheat and never becomes one: no writing
    to the game's memory or files, no injection, no overlay, no automated input, no reading of network
-   traffic. It reads three things: the public profile service; the game's own log (`EE.log`), for the
-   last display name; and, in `src-tauri/src/inventory.rs` alone, the inventory in the game's memory.
+   traffic. It reads three things: the public profile service; the game's own log, for the last
+   display name (`EE.log`) and to know when the inventory arrives (live, `gamelog.rs`); and, in `src-tauri/src/inventory.rs` alone, the inventory in the game's memory.
    That last one has its own limits:
    - The process is opened with read rights only. A test fails if a way to write appears.
    - It takes item types and amounts. Never the account ID, the name or a login token, and it never
@@ -34,7 +34,10 @@ Read first, in this order:
    - It is off until the player turns it on, after a plain warning that Warframe's terms forbid
      unauthorized programs that collect information about the game, and that the account is at risk.
    - Never hide it from the game or work around its protections. If the game blocks it, it stops.
-   - It reads once per click on **Update inventory**, never by itself: no timer, no reading at a start.
+   - Once on, it reads by itself, only when the game's log says the inventory just arrived (a login, a
+     trip, the end of a mission), because the game drops that text seconds later. A few passes, at most
+     ten, and it stops. Never on a timer, never at any other moment.
+   - Of the live log it keeps nothing. Another program holding it (only one can) is left alone.
    - An agent may run it on the game when the player asks for it, never on its own initiative. No test
      and no automatic script ever does.
 2. **Digital Extremes' profile service is rate-limited by IP.** Bad or repeated requests can block the
@@ -95,6 +98,8 @@ Rust build fails with a path error, point Cargo at a short folder before buildin
 | `src-tauri/src/catalog.rs` | Downloads the WFCD dataset and the recipes of parts (with ETags) and turns them into the app's catalog: items, parts, relics, resources, recipes |
 | `src-tauri/src/profile.rs` | The public profile: ID validation, the request, parsing, the cooldown guard, the `EE.log` hint |
 | `src-tauri/src/inventory.rs` | The inventory, read from the running game, read-only (rule 1), and the copy saved in the app's data folder. `examples/inventory_probe.rs` runs one reading outside the app and prints counts |
+| `src-tauri/src/gamelog.rs` | The game's log, live, through Windows' debug output: the lines that say the inventory arrived |
+| `src-tauri/src/watcher.rs` | Reads the inventory when it arrives, while the player has it on, and tells the UI (the `inventory` event) |
 | `src-tauri/src/market.rs` | warframe.market: the item index and lowest sell prices, cached |
 | `src-tauri/src/images.rs` | The `wfimg://` protocol: item art from WFCD, cached on disk |
 | `src-tauri/src/lib.rs` | Commands the UI calls, app state, plugins, the splash and the main window |

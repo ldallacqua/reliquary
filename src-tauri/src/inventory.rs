@@ -5,13 +5,16 @@
 //! refuses a write; `never_writes_to_another_process` keeps every way to write out of the backend.
 //! It never looks for, keeps or prints the account ID, the player's name or a login token.
 //!
-//! One pass per click, and only for a player who turned it on. The last result stays in
+//! The game drops that text seconds after it arrives, so `watcher.rs` calls this when the game says
+//! it just arrived, and only for a player who turned it on. The last result stays in
 //! `inventory.json`, so the Foundry can be consulted with the game closed.
 
 use std::{
+    cmp::Ordering,
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
     sync::Mutex,
+    time::Duration,
 };
 
 use memchr::memmem;
@@ -27,6 +30,9 @@ use crate::{
 const ANCHOR: &[u8] = b"\"RegularCredits\":";
 /// Longest inventory looked for. A real one was under 1 MB.
 const MAX_JSON: usize = 8 << 20;
+/// Passes at most each time the inventory arrives, and the pause between two.
+const PASSES: u32 = 10;
+const PAUSE: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "PascalCase")]
@@ -126,6 +132,17 @@ pub struct InventorySnapshot {
 }
 
 impl InventorySnapshot {
+    /// Whether this says something `saved` doesn't: the game may still hold an older text.
+    fn news(&self, saved: &Self) -> bool {
+        match self.synced_at.cmp(&saved.synced_at) {
+            Ordering::Greater => true,
+            Ordering::Less => false,
+            Ordering::Equal => {
+                (self.credits, &self.items, &self.building) != (saved.credits, &saved.items, &saved.building)
+            }
+        }
+    }
+
     fn new(inventory: &Inventory, read_at: u64) -> Self {
         let mut items = BTreeMap::new();
         for stack in inventory.misc_items.iter().chain(&inventory.recipes) {
@@ -168,37 +185,71 @@ fn newest(found: &[Inventory]) -> Option<&Inventory> {
     found.iter().max_by_key(|i| i.synced_at())
 }
 
-/// Reads the running game once and keeps the result.
-pub fn refresh(data_dir: &Path, busy: &Mutex<()>) -> CmdResult<InventorySnapshot> {
-    // Checked here too, not only in the UI: off until the player turns it on.
-    if !turned_on(data_dir) {
-        return Err(CmdError::new("inventory-off", "reading the inventory is turned off"));
+/// Looks for the inventory that just arrived in the running game, for a few seconds at most, and
+/// keeps it. `saving` is held only while the result is written, so turning it off is never undone.
+pub fn catch(data_dir: &Path, saving: &Mutex<()>) -> CmdResult<InventorySnapshot> {
+    let mut pass = 1;
+    loop {
+        // Checked before each pass, not only in the UI: off until the player turns it on.
+        check_on(data_dir)?;
+        let pid = game_pid().ok_or_else(|| CmdError::new("game-closed", "Warframe isn't running"))?;
+        let scan = read(pid)?;
+        let last = pass == PASSES;
+        if let Some(inventory) = newest(&scan.inventories) {
+            let snapshot = InventorySnapshot::new(inventory, http::now_ms());
+            if let Some(kept) = keep(data_dir, saving, snapshot, last)? {
+                return Ok(kept);
+            }
+        } else if last {
+            let why = format!("no inventory in the game's memory after {pass} passes: {scan}");
+            return Err(CmdError::new("inventory-missing", why));
+        }
+        pass += 1;
+        std::thread::sleep(PAUSE);
     }
-    let Ok(_one_at_a_time) = busy.try_lock() else {
-        return Err(CmdError::new("inventory-busy", "a reading is already running"));
-    };
-    let pid = game_pid().ok_or_else(|| CmdError::new("game-closed", "Warframe isn't running"))?;
-    let found = read(pid)?;
-    let inventory = newest(&found)
-        .ok_or_else(|| CmdError::new("inventory-missing", "no inventory in the game's memory"))?;
-    let snapshot = InventorySnapshot::new(inventory, http::now_ms());
+}
+
+/// Saves `snapshot` if it says something new. If not, it may be an older text: `None` asks for one
+/// more pass, and the last one keeps what is known.
+fn keep(
+    data_dir: &Path,
+    saving: &Mutex<()>,
+    snapshot: InventorySnapshot,
+    last: bool,
+) -> CmdResult<Option<InventorySnapshot>> {
+    let _one_at_a_time = saving.lock().unwrap_or_else(|e| e.into_inner());
+    check_on(data_dir)?;
+    match read_cached(data_dir) {
+        Some(saved) if !snapshot.news(&saved) => return Ok(last.then_some(saved)),
+        _ => {}
+    }
     http::write_atomic(&cache_path(data_dir), &serde_json::to_vec(&snapshot)?)?;
-    Ok(snapshot)
+    Ok(Some(snapshot))
+}
+
+fn check_on(data_dir: &Path) -> CmdResult<()> {
+    if turned_on(data_dir) {
+        Ok(())
+    } else {
+        Err(CmdError::new("inventory-off", "reading the inventory is turned off"))
+    }
 }
 
 /// The player's own switch, as saved with their data (`store.ts`, `inventoryOn`).
-fn turned_on(data_dir: &Path) -> bool {
+pub fn turned_on(data_dir: &Path) -> bool {
     std::fs::read(data_dir.join("user.json"))
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
         .is_some_and(|user| user["inventoryOn"] == true)
 }
 
-/// The inventory whose anchor is at `at`. A cut or overwritten copy doesn't parse, and is left out.
-fn parse_at(memory: &[u8], at: usize) -> Option<Inventory> {
-    let start = enclosing_brace(memory, at)?;
+/// The inventory whose anchor is at `at`. A cut or overwritten copy doesn't parse, and is left out:
+/// the error says why and where, and nothing of what is there.
+fn parse_at(memory: &[u8], at: usize) -> Result<Inventory, String> {
+    let start = enclosing_brace(memory, at).ok_or("no start")?;
     let end = memory.len().min(start + MAX_JSON);
-    serde_json::Deserializer::from_slice(&memory[start..end]).into_iter().next()?.ok()
+    Inventory::deserialize(&mut serde_json::Deserializer::from_slice(&memory[start..end]))
+        .map_err(|e| format!("{:?} at line {} byte {}", e.classify(), e.line(), e.column()))
 }
 
 /// The `{` of the object that holds position `at`. Braces inside strings (the game nests JSON as
@@ -217,6 +268,27 @@ fn enclosing_brace(memory: &[u8], at: usize) -> Option<usize> {
     None
 }
 
+/// What one reading found, and numbers that explain it when it found nothing.
+#[derive(Debug, Default)]
+pub struct Scan {
+    pub inventories: Vec<Inventory>,
+    /// Places that looked like an inventory, whole or not.
+    pub places: usize,
+    /// Why each place that isn't whole was left out.
+    pub broken: Vec<String>,
+    /// Memory looked at, and memory the game freed or Windows refused meanwhile, in bytes.
+    pub looked_at: usize,
+    pub unread: usize,
+}
+
+impl std::fmt::Display for Scan {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mb = |bytes| bytes / (1 << 20);
+        let (whole, places) = (self.inventories.len(), self.places);
+        write!(f, "{whole} whole of {places} places {:?}, {} MB looked at, {} MB unread", self.broken, mb(self.looked_at), mb(self.unread))
+    }
+}
+
 #[cfg(windows)]
 pub use reader::{game_pid, read};
 
@@ -227,8 +299,8 @@ pub fn game_pid() -> Option<u32> {
 }
 
 #[cfg(not(windows))]
-pub fn read(_pid: u32) -> CmdResult<Vec<Inventory>> {
-    Ok(Vec::new())
+pub fn read(_pid: u32) -> CmdResult<Scan> {
+    Ok(Scan::default())
 }
 
 #[cfg(windows)]
@@ -250,14 +322,14 @@ mod reader {
                 },
             },
             Memory::{
-                MEM_COMMIT, MEM_PRIVATE, MEMORY_BASIC_INFORMATION, PAGE_GUARD, PAGE_READWRITE,
+                MEM_COMMIT, MEM_PRIVATE, MEMORY_BASIC_INFORMATION, PAGE_READWRITE,
                 VirtualQueryEx,
             },
             Threading::{OpenProcess, PROCESS_QUERY_INFORMATION, PROCESS_VM_READ},
         },
     };
 
-    use super::{ANCHOR, Inventory, MAX_JSON, memmem, parse_at};
+    use super::{ANCHOR, MAX_JSON, Scan, memmem, parse_at};
     use crate::error::{CmdError, CmdResult};
 
     const GAME: &str = "Warframe.x64.exe";
@@ -303,7 +375,7 @@ mod reader {
     }
 
     /// Reads a process once and returns the different inventories found in it.
-    pub fn read(pid: u32) -> CmdResult<Vec<Inventory>> {
+    pub fn read(pid: u32) -> CmdResult<Scan> {
         // Read and query rights only. Never add another right here.
         // SAFETY: a plain call; a null handle is checked below.
         let raw = unsafe { OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ, 0, pid) };
@@ -318,25 +390,28 @@ mod reader {
         }
         let process = Handle(raw);
         let regions = regions(&process);
-        let mut found: Vec<Inventory> = Vec::new();
-        for (region, at) in anchors(&process, &regions) {
+        let (anchors, unread) = anchors(&process, &regions);
+        let looked_at = regions.iter().map(|&(_, len)| len).sum();
+        let mut scan = Scan { places: anchors.len(), looked_at, unread, ..Scan::default() };
+        for (region, at) in anchors {
             // Only around an anchor is anything longer than a chunk read.
             let (base, len) = regions[region];
             let from = base.max(at.saturating_sub(MAX_JSON));
             let to = (base + len).min(at + MAX_JSON);
             let mut around = vec![0u8; to - from];
             let read = copy(&process, from, &mut around);
-            if let Some(inventory) = parse_at(&around[..read], (at - from).min(read))
-                && !found.contains(&inventory)
-            {
-                found.push(inventory);
+            match parse_at(&around[..read], (at - from).min(read)) {
+                Ok(inventory) if scan.inventories.contains(&inventory) => {}
+                Ok(inventory) => scan.inventories.push(inventory),
+                Err(why) => scan.broken.push(why),
             }
         }
-        Ok(found)
+        Ok(scan)
     }
 
-    /// Where the anchor is, as (region, address). Every thread takes the next chunk not yet taken.
-    fn anchors(process: &Handle, regions: &[(usize, usize)]) -> Vec<(usize, usize)> {
+    /// Where the anchor is, as (region, address), and how many bytes could not be read. Every thread
+    /// takes the next chunk not yet taken.
+    fn anchors(process: &Handle, regions: &[(usize, usize)]) -> (Vec<(usize, usize)>, usize) {
         let chunks: Vec<(usize, usize)> = regions
             .iter()
             .enumerate()
@@ -348,7 +423,7 @@ mod reader {
             // A chunk also reads the first bytes of the next one, for an anchor across the border.
             let mut buffer = vec![0u8; CHUNK + ANCHOR.len() - 1];
             let finder = memmem::Finder::new(ANCHOR);
-            let mut hits = Vec::new();
+            let (mut hits, mut unread) = (Vec::new(), 0);
             while let Some(&(region, offset)) = chunks.get(next.fetch_add(1, Ordering::Relaxed)) {
                 let (base, len) = regions[region];
                 let mut address = base + offset;
@@ -357,20 +432,25 @@ mod reader {
                     let read = copy(process, address, &mut buffer[..end - address]);
                     hits.extend(finder.find_iter(&buffer[..read]).map(|i| (region, address + i)));
                     // The game may have just freed a page: go on after it.
-                    address = (address + read + PAGE) & !(PAGE - 1);
+                    let next = (address + read + PAGE) & !(PAGE - 1);
+                    unread += next.min(end) - (address + read).min(end);
+                    address = next;
                 }
             }
-            hits
+            (hits, unread)
         };
-        let mut hits: Vec<(usize, usize)> = std::thread::scope(|scope| {
+        let results: Vec<_> = std::thread::scope(|scope| {
             let threads: Vec<_> = (0..half.clamp(1, MAX_THREADS)).map(|_| scope.spawn(work)).collect();
-            threads.into_iter().flat_map(|t| t.join().unwrap_or_default()).collect()
+            threads.into_iter().map(|t| t.join().expect("reading thread panicked")).collect()
         });
+        let unread = results.iter().map(|r| r.1).sum();
+        let mut hits: Vec<_> = results.into_iter().flat_map(|r| r.0).collect();
         hits.sort_unstable();
-        hits
+        (hits, unread)
     }
 
-    /// The process's own data in use, as (address, length), with neighbors joined.
+    /// The process's own plain data in use, as (address, length), with neighbors joined. Memory with
+    /// any other mark is left out: what it shares with the graphics card is very slow to read.
     fn regions(process: &Handle) -> Vec<(usize, usize)> {
         let mut out: Vec<(usize, usize)> = Vec::new();
         let mut address = 0usize;
@@ -388,8 +468,7 @@ mod reader {
             let base = info.BaseAddress as usize;
             let data = info.State == MEM_COMMIT
                 && info.Type == MEM_PRIVATE
-                && info.Protect & PAGE_READWRITE != 0
-                && info.Protect & PAGE_GUARD == 0;
+                && info.Protect == PAGE_READWRITE;
             if data {
                 match out.last_mut() {
                     Some((start, len)) if *start + *len == base => *len += info.RegionSize,
@@ -426,7 +505,7 @@ mod tests {
 
     /// Every whole inventory in `memory`.
     fn find(memory: &[u8]) -> Vec<Inventory> {
-        memmem::find_iter(memory, ANCHOR).filter_map(|at| parse_at(memory, at)).collect()
+        memmem::find_iter(memory, ANCHOR).filter_map(|at| parse_at(memory, at).ok()).collect()
     }
 
     fn sample() -> Inventory {
@@ -492,8 +571,34 @@ mod tests {
             if let Some(user) = user {
                 std::fs::write(dir.join("user.json"), user).unwrap();
             }
-            assert_eq!(refresh(&dir, &Mutex::new(())).unwrap_err().code, "inventory-off");
+            assert_eq!(catch(&dir, &Mutex::new(())).unwrap_err().code, "inventory-off");
+            let snapshot = InventorySnapshot::new(&sample(), 5);
+            assert_eq!(keep(&dir, &Mutex::new(()), snapshot, true).unwrap_err().code, "inventory-off");
         }
+        assert_eq!(read_cached(&dir), None);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn keeps_only_what_is_new() {
+        let dir = temp_dir("inventory-keep");
+        std::fs::write(dir.join("user.json"), r#"{"inventoryOn":true}"#).unwrap();
+        let keep = |snapshot, last| keep(&dir, &Mutex::new(()), snapshot, last).unwrap();
+        let first = InventorySnapshot::new(&sample(), 5);
+        assert_eq!(keep(first.clone(), false), Some(first.clone()));
+        // The same text again: one more pass, and after the last one nothing changes.
+        let again = InventorySnapshot { read_at: 6, ..first.clone() };
+        assert_eq!(keep(again.clone(), false), None);
+        assert_eq!(keep(again, true), Some(first.clone()));
+        // An older text never replaces a newer one, whatever it says.
+        let older = InventorySnapshot { synced_at: Some(1), credits: 9, ..first.clone() };
+        assert_eq!(keep(older, true), Some(first.clone()));
+        // Newer, or the same moment with other amounts.
+        let spent = InventorySnapshot { credits: 3, ..first.clone() };
+        assert_eq!(keep(spent.clone(), false), Some(spent));
+        let newer = InventorySnapshot { synced_at: first.synced_at.map(|t| t + 1000), ..first };
+        assert_eq!(keep(newer.clone(), false), Some(newer.clone()));
+        assert_eq!(read_cached(&dir), Some(newer));
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -525,7 +630,13 @@ mod tests {
             held[at - 1] = 0;
             held[at..at + text.len()].copy_from_slice(text.as_bytes());
         }
-        let found = read(std::process::id()).expect("own process opens");
+        let broken = r#"{"RegularCredits":1,"Melee":[{"ItemType":"/D"},#"#;
+        held[..broken.len()].copy_from_slice(broken.as_bytes());
+        let scan = read(std::process::id()).expect("own process opens");
+        assert!(scan.places >= sizes.len(), "{scan}");
+        // An overwritten copy says where it breaks.
+        assert!(scan.broken.iter().any(|b| b.starts_with("Syntax at line 1 byte ")), "{scan}");
+        let found = scan.inventories;
         for credits in sizes {
             assert!(found.iter().any(|i| i.regular_credits == credits), "{credits}");
         }
@@ -542,7 +653,7 @@ mod tests {
         let text = SAMPLE.replace("1234", "987657");
         let sample = std::hint::black_box(text.into_bytes());
         let started = std::time::Instant::now();
-        let found = read(std::process::id()).unwrap();
+        let found = read(std::process::id()).unwrap().inventories;
         println!("4 GB in {:.2} s, {} found", started.elapsed().as_secs_f32(), found.len());
         assert!(found.iter().any(|i| i.regular_credits == 987_657));
         drop(std::hint::black_box((held, sample)));

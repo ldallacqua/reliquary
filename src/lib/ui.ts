@@ -1,8 +1,8 @@
 // Navigation and transient UI state. The URL can seed it (?view=, ?open=, ?strategy=, ?search=,
-// ?settings=1, ?onboarding=1) so review screenshots can open any screen directly.
+// ?settings=1, ?onboarding=1, ?filter=buildable,almost, ?inventory=ask) so review screenshots can open any screen directly.
 
 import { create } from "zustand";
-import type { FoundryFilters } from "./foundry";
+import type { FoundryFilters, ToggleFilter } from "./foundry";
 import { defaultFilters } from "./foundry";
 
 export type View = "foundry" | "mastery";
@@ -29,6 +29,8 @@ interface UiStore {
   /** Name from ?open=, resolved to an id once the catalog loads. */
   pendingOpenName: string | null;
   settingsOpen: boolean;
+  /** The warning shown before reading the inventory is turned on. */
+  inventoryAsk: boolean;
   /** Onboarding opened again from a "Connect profile" button. */
   onboarding: boolean;
   go: (view: View) => void;
@@ -36,6 +38,7 @@ interface UiStore {
   setFilters: (patch: Partial<FoundryFilters>) => void;
   openItem: (id: string | null, opts?: { list?: string[]; from?: Rect | null }) => void;
   setSettings: (open: boolean) => void;
+  askInventory: (open: boolean) => void;
   setOnboarding: (open: boolean) => void;
 }
 
@@ -46,12 +49,17 @@ export const useUi = create<UiStore>((set, get) => ({
   view: (params.get("view") as View | null) === "mastery" ? "mastery" : "foundry",
   viewDir: 1,
   strategy: (params.get("strategy") as Strategy | null) ?? "easy",
-  filters: { ...defaultFilters, query: params.get("search") ?? "" },
+  filters: {
+    ...defaultFilters,
+    query: params.get("search") ?? "",
+    ...Object.fromEntries((params.get("filter")?.split(",") as ToggleFilter[] | undefined)?.map((k) => [k, true]) ?? []),
+  },
   openItemId: null,
   openList: [],
   openFrom: null,
   pendingOpenName: params.get("open"),
   settingsOpen: params.get("settings") === "1",
+  inventoryAsk: params.get("inventory") === "ask",
   onboarding: params.get("onboarding") === "1",
   go: (view) => {
     if (view === get().view) return;
@@ -67,5 +75,7 @@ export const useUi = create<UiStore>((set, get) => ({
       ...(opts?.list ? { openList: opts.list } : {}),
     }),
   setSettings: (settingsOpen) => set({ settingsOpen }),
+  // One dialog at a time: it may be opened from Settings.
+  askInventory: (inventoryAsk) => set(inventoryAsk ? { inventoryAsk, settingsOpen: false } : { inventoryAsk }),
   setOnboarding: (onboarding) => set({ onboarding }),
 }));

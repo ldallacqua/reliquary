@@ -5,7 +5,7 @@ This file is the source of truth for the copy in Phase 1. Every key in sections 
 ## Voice
 
 - **Plain, short, second person.** Talk to the player as "you". Say what happened and what to do next. Use no exclamation marks.
-- **Be honest about what's automatic.** Mastery is *synced*. Parts are *marked by you*. Never say we "detected" or "know" which parts someone owns.
+- **Be honest about what's automatic.** Mastery is *synced*. Parts are *marked by you*, or *read from the game* when the player clicks. Always say when they were read, and never that we "detected" or "know" them.
 - **Keep game terms in English where Brazilian players use them in English:** Warframe, Prime, MR, Rank, Dojo, Void, Archwing, Necramech, K-Drive, the relic tiers (Lith/Meso/Neo/Axi) and item names. Translate everything else.
 - **pt-BR register:** informal "você" and natural Brazilian phrasing ("Não deu para…", "é só usar", "Pular por enquanto"). Not European Portuguese, and not a literal machine translation.
 - **Use sentence case everywhere**, including buttons and tabs. Overlines are uppercased by CSS, not in the string.
@@ -120,7 +120,7 @@ When you add strings, test them in pt-BR at 1280×800 first.
 | `results` | {n} items | {n} itens |
 | `results.one` | 1 item | 1 item |
 | `manual` | Parts: marked by you | Peças: marcadas por você |
-| `manual.tip` | Warframe doesn't share your inventory. Click a part to mark it owned. Marks stay on this PC. | O Warframe não compartilha seu inventário. Clique numa peça para marcar que você tem. As marcações ficam neste PC. |
+| `manual.tip` | Click a part to mark it owned. Marks stay on this PC. | Clique numa peça para marcar que você tem. As marcações ficam neste PC. |
 | `st.mastered` | Mastered | Masterizado |
 | `st.rank` | Rank {r}/{m} | Rank {r}/{m} |
 | `st.unmastered` | Not mastered | Não masterizado |
@@ -280,7 +280,7 @@ Part names (`part.*`):
 | `cel.items` | items mastered | itens masterizados |
 | `cel.mp` | total mastery | maestria total |
 | `cel.mr` | Mastery Rank | Rank de Maestria |
-| `banner.noProfile` | Mastery isn't connected, so items show no rank yet. Your part marks work either way. | A maestria não está conectada, então os itens ainda aparecem sem rank. Suas marcações de peças funcionam do mesmo jeito. |
+| `banner.noProfile` | Mastery isn't connected, so items show no rank yet. Your parts work either way. | A maestria não está conectada, então os itens ainda aparecem sem rank. Suas peças funcionam do mesmo jeito. |
 | `banner.connect` | Connect profile | Conectar perfil |
 
 ## 6. First run / profile detection
@@ -339,7 +339,7 @@ Part names (`part.*`):
 | `set.m.reduced` | Reduced | Reduzidas |
 | `set.m.full` | Full | Completas |
 | `set.about` | About | Sobre |
-| `set.aboutT` | Reliquary 0.1 · Data from warframestat.us and warframe.market. Reliquary isn't affiliated with Digital Extremes. | Reliquary 0.1 · Dados de warframestat.us e warframe.market. O Reliquary não é afiliado à Digital Extremes. |
+| `set.aboutT` | Reliquary {v} · Updates itself from GitHub. Item data from WFCD (warframestat.us), part recipes from warframe-public-export-plus, prices from warframe.market. Reliquary isn't affiliated with Digital Extremes. | Reliquary {v} · Atualiza-se sozinho pelo GitHub. Dados dos itens do WFCD (warframestat.us), receitas das peças do warframe-public-export-plus, preços do warframe.market. O Reliquary não é afiliado à Digital Extremes. |
 
 ## 8. Copy the app needs that the prototype doesn't use yet
 
@@ -356,7 +356,7 @@ Part names (`part.*`):
 | `a11y.skip` | Skip to items | Pular para os itens |
 | `a11y.drawer` | Item details | Detalhes do item |
 | `a11y.ring` | Rank {r} of {m} | Rank {r} de {m} |
-| `a11y.parts` | {a} of {b} parts marked | {a} de {b} peças marcadas |
+| `a11y.parts` | {a} of {b} parts owned | Você tem {a} de {b} peças |
 | `err.offline.title` | You're offline | Você está offline |
 | `err.offline.body` | Prices and profile sync need a connection. Everything you marked is saved on this PC. | Preços e sincronização do perfil precisam de conexão. Tudo o que você marcou está salvo neste PC. |
 | `err.items.title` | Couldn't update item data | Não deu para atualizar os dados dos itens |
@@ -368,3 +368,72 @@ Part names (`part.*`):
 | `update.ready` | Update ready · restart to apply | Atualização pronta · reinicie para aplicar |
 | `set.manual.invalid` | That doesn't look like an account ID. It's 24 letters and numbers. | Isso não parece um ID de conta. Ele tem 24 letras e números. |
 | `set.manual.ok` | Profile found · {name} | Perfil encontrado · {name} |
+
+## 9. The inventory read from the game
+
+The warning (`inv.risk`) states the risk plainly. Don't soften it, and don't add a promise that nothing will happen.
+
+| Key | en-US | pt-BR |
+|---|---|---|
+| `f.buildable` | Can build now | Dá para construir |
+| `f.almost` | One thing short | Falta uma coisa |
+| `st.building` | Being built | Em construção |
+| `st.arsenal` | In your arsenal | No seu arsenal |
+| `st.missing` | Missing: {p} | Falta: {p} |
+| `st.missingN` | Missing: {p} {a}/{b} | Falta: {p} {a}/{b} |
+| `st.missingCredits` | Missing: {n} credits | Faltam {n} créditos |
+| `st.missingRank` | Needs MR {n} | Precisa de MR {n} |
+| `st.buildFirst` | Build first: {p} | Construa antes: {p} |
+| `chip.has` | {p} · you have it | {p} · você tem |
+| `chip.hasN` | {p} · you have {a} of {b} | {p} · você tem {a} de {b} |
+| `chip.lacks` | {p} · you don't have it | {p} · você não tem |
+| `chip.buildable` | {p} · you can build it now | {p} · dá para construir agora |
+| `chip.blueprint` | {p} · you have its blueprint | {p} · você tem o diagrama |
+| `chip.building` | {p} · being built | {p} · em construção |
+| `inv.ask` | Read my inventory | Ler meu inventário |
+| `inv.wait` | Waiting for the game | Esperando o jogo |
+| `inv.waitB` | Log in to Warframe, or finish a mission, with Reliquary open. Your inventory comes by itself. | Entre no Warframe ou termine uma missão com o Reliquary aberto. Seu inventário chega sozinho. |
+| `inv.reading` | Reading… | Lendo… |
+| `inv.readingB` | Your inventory just arrived in the game. This takes a few seconds. | Seu inventário acabou de chegar no jogo. Leva poucos segundos. |
+| `inv.readAt` | Inventory · {t} | Inventário · {t} |
+| `inv.readB` | It updates by itself when you log in and after each mission. What you claim or start building in your ship may only show after the next one. | Ele se atualiza sozinho quando você entra no jogo e depois de cada missão. O que você coleta ou começa a construir na nave pode só aparecer depois da próxima. |
+| `inv.updated` | Inventory updated | Inventário atualizado |
+| `inv.deaf` | Can't follow the game | Sem contato com o jogo |
+| `inv.taken` | Another program, such as Overwolf, is following the game's log, and only one can at a time. Close it completely and Reliquary carries on by itself. | Outro programa, como o Overwolf, está acompanhando o log do jogo, e só um consegue por vez. Feche-o por completo e o Reliquary continua sozinho. |
+| `inv.deafB` | Windows didn't let Reliquary follow the game's log. It keeps trying. If this stays, restart Reliquary. | O Windows não deixou o Reliquary acompanhar o log do jogo. Ele continua tentando. Se isso não passar, reinicie o Reliquary. |
+| `inv.failed` | Inventory not read | Inventário não lido |
+| `inv.kept` | Last read: {t} | Última leitura: {t} |
+| `inv.err.game-closed` | Warframe closed before the reading was done. It tries again the next time you log in. | O Warframe fechou antes do fim da leitura. Ele tenta de novo quando você entrar no jogo. |
+| `inv.err.game-denied` | The game or Windows blocked the reading. Reliquary doesn't work around that, so it stopped. To try again, turn it off and on in Settings. | O jogo ou o Windows bloqueou a leitura. O Reliquary não contorna isso, então parou. Para tentar de novo, desative e ative nas Configurações. |
+| `inv.err.inventory-missing` | The game had already put the inventory away. It tries again after your next mission. | O jogo já tinha guardado o inventário. Ele tenta de novo depois da sua próxima missão. |
+| `inv.err.other` | Something went wrong while reading. It tries again after your next mission. | Algo deu errado na leitura. Ele tenta de novo depois da sua próxima missão. |
+| `inv.t` | Read your inventory from the game? | Ler seu inventário do jogo? |
+| `inv.b` | Once on, Reliquary follows the game's log. When your inventory arrives, at login and after each mission, it reads it from the game's memory by itself, for a few seconds at most, to show what you can build. It never reads at any other moment. | Depois de ativado, o Reliquary acompanha o log do jogo. Quando seu inventário chega, ao entrar e depois de cada missão, ele o lê sozinho da memória do jogo, por poucos segundos, para mostrar o que dá para construir. Ele nunca lê em outro momento. |
+| `inv.p1` | It only reads. It never writes to the game or changes anything in it. | Ele só lê. Nunca escreve no jogo nem muda nada nele. |
+| `inv.p2` | It takes your items and their amounts. Never your account ID, name or login. | Ele pega seus itens e as quantidades. Nunca o ID da conta, o nome ou o login. |
+| `inv.p3` | The result stays on this PC. | O resultado fica neste PC. |
+| `inv.riskT` | Your account may be at risk | Sua conta pode correr risco |
+| `inv.risk` | Warframe's terms forbid unauthorized programs that collect information about the game, and Digital Extremes hasn't approved this one. That can lead to a suspension or a ban, even though Reliquary only reads. | Os termos do Warframe proíbem programas não autorizados que coletam informações do jogo, e a Digital Extremes não aprovou este. Isso pode levar a suspensão ou banimento, mesmo que o Reliquary só leia. |
+| `inv.no` | Not now | Agora não |
+| `inv.yes` | I accept the risk, turn it on | Aceito o risco, ativar |
+| `d.fromGame` | From your inventory · {t} | Do seu inventário · {t} |
+| `d.canBuild` | You have everything. Build it in the game's Foundry. | Você tem tudo. Construa na Fundição do jogo. |
+| `d.isBuilding` | Being built in the game's Foundry | Em construção na Fundição do jogo |
+| `d.inArsenal` | You already have one in your arsenal | Você já tem um no seu arsenal |
+| `d.lacks` | Missing: {l} | Falta: {l} |
+| `d.recipe` | To build it: | Para construir: |
+| `d.partBuildable` | You can build this part now | Dá para construir esta peça agora |
+| `d.partBlueprint` | You have its blueprint, but something is missing | Você tem o diagrama, mas falta alguma coisa |
+| `d.partBuilding` | Being built now | Em construção agora |
+| `g.almost` | Almost there | Quase lá |
+| `w.readyInv` | You have everything · build it now | Você tem tudo · construa agora |
+| `w.arsenal` | In your arsenal · just use it | No seu arsenal · é só usar |
+| `r.partsInv` | Parts in your inventory | Peças no seu inventário |
+| `set.inv` | Inventory | Inventário |
+| `set.invT` | Read from the game | Ler do jogo |
+| `set.invOff` | Off. Parts are marked by you. | Desativado. As peças são marcadas por você. |
+| `set.invNew` | On, waiting for the game | Ativado, esperando o jogo |
+| `set.invOn` | On · read {t} | Ativado · lido {t} |
+| `set.invOffD` | Turning it off deletes the inventory saved on this PC and brings your own marks back. | Desativar apaga o inventário salvo neste PC e traz suas marcações de volta. |
+| `set.invBtnOn` | Turn on… | Ativar… |
+| `set.invBtnOff` | Turn off | Desativar |

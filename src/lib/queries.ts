@@ -3,7 +3,7 @@
 import { QueryClient, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { backend, toCmdError } from "./backend";
-import type { Catalog, CmdError, MarketPrice, Platform, ProfileSnapshot } from "./types";
+import type { Catalog, CmdError, InventorySnapshot, MarketPrice, Platform, ProfileSnapshot } from "./types";
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -47,6 +47,14 @@ export function useProfile() {
   return useQuery<ProfileSnapshot | null, CmdError>({
     queryKey: ["profile"],
     queryFn: () => backend.profileCached(),
+  });
+}
+
+/** The last inventory read from the game, if any. */
+export function useInventory() {
+  return useQuery<InventorySnapshot | null, CmdError>({
+    queryKey: ["inventory"],
+    queryFn: () => backend.inventoryCached(),
   });
 }
 

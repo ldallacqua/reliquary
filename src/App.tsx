@@ -2,12 +2,14 @@
 
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { useEffect, useRef } from "react";
+import { InventoryDialog } from "@/components/Inventory";
 import { ItemDrawer } from "@/components/ItemDrawer";
 import { LiveRegion, TooltipLayer } from "@/components/primitives";
 import { SettingsModal } from "@/components/SettingsModal";
 import { TitleBar } from "@/components/TitleBar";
 import { backend } from "@/lib/backend";
 import { findByName, useAppData } from "@/lib/data";
+import { followInventory } from "@/lib/inventory";
 import { page } from "@/lib/motion";
 import { useUser } from "@/lib/store";
 import { useSync } from "@/lib/sync";
@@ -53,6 +55,8 @@ export function App() {
       cancelAnimationFrame(second);
     };
   }, [loaded]);
+
+  useEffect(followInventory, []);
 
   // One quiet refresh at launch when the saved profile is old.
   const autoSynced = useRef(false);
@@ -105,6 +109,7 @@ export function App() {
       </div>
       <ItemDrawer />
       <SettingsModal />
+      <InventoryDialog />
       <TooltipLayer />
       <LiveRegion />
     </MotionConfig>

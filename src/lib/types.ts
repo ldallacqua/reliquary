@@ -60,6 +60,29 @@ export interface Catalog {
   version: number;
   builtAt: number;
   items: Item[];
+  /** How to build the parts and resources that are themselves built, by their id. */
+  recipes: Record<string, Recipe>;
+}
+
+export interface Recipe {
+  blueprint: string;
+  credits: number;
+  secs: number;
+  /** How many one build gives. */
+  makes: number;
+  ingredients: { id: string; name: string; count: number }[];
+}
+
+/** The inventory read from the game (inventory.rs): types and amounts, nothing about the player. */
+export interface InventorySnapshot {
+  readAt: number;
+  /** When the game last got it from its servers. */
+  syncedAt: number | null;
+  credits: number;
+  /** Resources, built parts, blueprints and built items, by id. */
+  items: Record<string, number>;
+  /** Blueprints being built now. */
+  building: string[];
 }
 
 export interface XpEntry {
@@ -113,6 +136,10 @@ export type ErrorCode =
   | "bad-profile"
   | "market-unknown"
   | "market-http"
+  | "inventory-off"
+  | "inventory-missing"
+  | "game-closed"
+  | "game-denied"
   | "io"
   | "data"
   | "internal";
@@ -122,5 +149,15 @@ export interface CmdError {
   message: string;
   retryAfterSecs?: number;
 }
+
+/** Whether the game's live log can be followed. `taken`: another program holds it, and only one can. */
+export type Hearing = "off" | "listening" | "taken" | "failed";
+
+/** What the backend tells while it follows the game (watcher.rs). */
+export type InventoryStep =
+  | { kind: "hearing"; hearing: Hearing }
+  | { kind: "reading" }
+  | { kind: "read"; inventory: InventorySnapshot }
+  | { kind: "failed"; error: CmdError };
 
 export type Platform = "pc" | "ps" | "xbox" | "switch" | "ios" | "android";

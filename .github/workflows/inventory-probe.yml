@@ -1,0 +1,52 @@
+# Builds the read-only inventory probe (src-tauri/examples/inventory_probe.rs) and attests it:
+# GitHub signs a public, dated statement that this exact file came from this exact commit.
+# It is built here, never run, and it is not a release: installed apps don't see it.
+#
+# To check a copy: gh attestation verify inventory_probe.exe --repo ldallacqua/reliquary
+name: Inventory probe
+
+on:
+  push:
+    branches: [main, feat/inventory-reader]
+    paths:
+      - src-tauri/examples/inventory_probe.rs
+      - src-tauri/src/inventory.rs
+      - src-tauri/src/gamelog.rs
+      - .github/workflows/inventory-probe.yml
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and attest
+    runs-on: windows-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      # The library embeds the built front end (tauri.conf.json, frontendDist).
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib -- --nocapture inventory gamelog
+      - run: cargo build --locked --release --manifest-path src-tauri/Cargo.toml --example inventory_probe
+      - name: SHA-256
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash src-tauri/target/release/examples/inventory_probe.exe).Hash.ToLower()
+          "inventory_probe.exe`n`nSHA-256: ``$hash```nCommit: ``$env:GITHUB_SHA``" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: src-tauri/target/release/examples/inventory_probe.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inventory_probe
+          path: src-tauri/target/release/examples/inventory_probe.exe
+          retention-days: 90

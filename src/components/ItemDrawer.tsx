@@ -6,8 +6,11 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Hammer,
+  Hourglass,
   Info,
   Layers,
+  PackageSearch,
   Store,
   TriangleAlert,
   Vault,
@@ -17,7 +20,8 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { backend, imgUrl, openExternal, toCmdError } from "@/lib/backend";
-import { useAppData } from "@/lib/data";
+import { amount, type CraftInfo } from "@/lib/craft";
+import { useAppData, useObtained } from "@/lib/data";
 import type { FoundryRow } from "@/lib/foundry";
 import { isBuildPart, isComponentOwned, marketSlugFor, partMarketSlug, relicRarity } from "@/lib/helper";
 import { useI18n } from "@/lib/i18n";
@@ -25,7 +29,7 @@ import { maxMastery } from "@/lib/mastery";
 import { drawerPanel, drawerScrim, drawerSection, drawerStep, ease, heroArt, spring } from "@/lib/motion";
 import { useMarketIndex } from "@/lib/queries";
 import { useUser } from "@/lib/store";
-import type { Component, MarketPrice, Source } from "@/lib/types";
+import type { Component, InventorySnapshot, MarketPrice, Recipe, Source } from "@/lib/types";
 import { useUi, type Rect } from "@/lib/ui";
 import { PartChip } from "./ItemCard";
 import { Ring } from "./primitives";
@@ -91,6 +95,7 @@ function Drawer({ row, hasProfile }: { row: FoundryRow; hasProfile: boolean }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (useUi.getState().settingsOpen) return;
+      if (useUi.getState().inventoryAsk) return;
       const el = document.activeElement;
       const typing = el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement;
       if (e.key === "Escape") {
@@ -187,9 +192,10 @@ function Drawer({ row, hasProfile }: { row: FoundryRow; hasProfile: boolean }) {
 /* ─────────────── Content ─────────────── */
 
 function DrawerContent({ row, hasProfile, heroHidden }: { row: FoundryRow; hasProfile: boolean; heroHidden: boolean }) {
-  const { t, num, one, part } = useI18n();
-  const { item, progress } = row;
-  const owned = useUser((s) => s.owned[item.id]);
+  const { t, num, one, ago } = useI18n();
+  const { item, progress, craft } = row;
+  const { catalog, inventory, owned: ownedMap } = useAppData();
+  const owned = ownedMap[item.id];
   const build = item.components.filter(isBuildPart);
   const extras = item.components.filter((c) => !isBuildPart(c));
   const full = maxMastery(item);
@@ -272,26 +278,21 @@ function DrawerContent({ row, hasProfile, heroHidden }: { row: FoundryRow; hasPr
           {t("d.components")}
           {build.length > 0 && (
             <span className="note">
-              {t("d.tracked")}
+              {inventory ? t("d.fromGame", { t: ago(inventory.readAt) }) : t("d.tracked")}
             </span>
           )}
         </h4>
+        {craft && <CraftLine craft={craft} />}
         {build.length === 0 && <div className="acq">{t("d.noParts")}</div>}
         {build.map((c) => (
-          <ComponentRow key={c.id} itemId={item.id} itemName={item.name} comp={c} owned={owned?.[c.id] ?? 0} />
+          <ComponentRow key={c.id} itemId={item.id} itemName={item.name} comp={c} owned={owned?.[c.id] ?? 0} craft={craft} recipe={catalog.data?.recipes?.[c.id]} inventory={inventory} />
         ))}
         {(extras.length > 0 || item.buildCredits) && (
           <div className="res-line">
             <span>{t("d.resources")}:</span>
-            {item.buildCredits ? (
-              <span>
-                <b className="nums">{num(item.buildCredits)}</b> {t("c.credits")}
-              </span>
-            ) : null}
+            {item.buildCredits ? <Credits need={item.buildCredits} inventory={inventory} /> : null}
             {extras.map((c) => (
-              <span key={c.id}>
-                {part(c.name)} <b className="nums">×{num(c.count)}</b>
-              </span>
+              <Need key={c.id} id={c.id} name={c.name} need={c.count} inventory={inventory} />
             ))}
             {item.buildSecs ? <span>{t("d.buildTime", { h: Math.round(item.buildSecs / 3600) })}</span> : null}
           </div>
@@ -312,7 +313,95 @@ function stVar(st: string) {
   return st === "mastered" ? "221 178 89" : st === "leveling" ? "54 209 238" : "107 115 137";
 }
 
-function ComponentRow({ itemId, itemName, comp, owned }: { itemId: string; itemName: string; comp: Component; owned: number }) {
+/** What the inventory says about the whole item. */
+function CraftLine({ craft }: { craft: CraftInfo }) {
+  const { t, num, part } = useI18n();
+  if (craft.state === "building" || craft.state === "ready")
+    return (
+      <div className="craft-line" data-craft={craft.state}>
+        {craft.state === "ready" ? <Hammer className="i i-sm" /> : <Hourglass className="i i-sm" />}
+        <span>{t(craft.state === "ready" ? "d.canBuild" : "d.isBuilding")}</span>
+      </div>
+    );
+  if (craft.inArsenal) return <div className="craft-line">{t("d.inArsenal")}</div>;
+  if (craft.missing.length === 0) return null;
+  const list = craft.missing.map((m) => {
+    if (m.kind === "credits") return `${num(m.need - m.have)} ${t("c.credits")}`;
+    if (m.kind === "rank") return t("mr.req", { n: m.need });
+    return part(m.component!.name) + (m.need > 1 ? ` ×${num(m.need - m.have)}` : "");
+  });
+  return (
+    <div className="craft-line" data-craft={craft.state}>
+      <PackageSearch className="i i-sm" />
+      <span>{t("d.lacks", { l: list.join(", ") })}</span>
+    </div>
+  );
+}
+
+/** One resource: how many it takes, and how many there are when the inventory is read. */
+function Need({ id, name, need, inventory }: { id: string; name: string; need: number; inventory: InventorySnapshot | null }) {
+  const { num, part } = useI18n();
+  const have = inventory ? amount(inventory, id) : 0;
+  return (
+    <span>
+      {part(name)}{" "}
+      {inventory ? (
+        <b className={`nums ${have >= need ? "ok" : "short"}`}>
+          {num(have)}/{num(need)}
+        </b>
+      ) : (
+        <b className="nums">×{num(need)}</b>
+      )}
+    </span>
+  );
+}
+
+function Credits({ need, inventory }: { need: number; inventory: InventorySnapshot | null }) {
+  const { t, num } = useI18n();
+  return (
+    <span>
+      <b className={`nums${inventory ? (inventory.credits >= need ? " ok" : " short") : ""}`}>{num(need)}</b> {t("c.credits")}
+    </span>
+  );
+}
+
+/** How to build a part that is still missing. */
+function PartRecipe({ comp, recipe, craft, inventory }: { comp: Component; recipe: Recipe; craft: CraftInfo | null; inventory: InventorySnapshot | null }) {
+  const { t } = useI18n();
+  const state = craft?.parts[comp.id];
+  return (
+    <div className="recipe">
+      {state && (
+        <div className="recipe-note" data-part={state}>
+          {t(state === "buildable" ? "d.partBuildable" : state === "building" ? "d.partBuilding" : "d.partBlueprint")}
+        </div>
+      )}
+      {state !== "building" && (
+        <div className="res-line">
+          <span>{t("d.recipe")}</span>
+          {inventory && <Need id={recipe.blueprint} name="Blueprint" need={1} inventory={inventory} />}
+          {recipe.credits > 0 && <Credits need={recipe.credits} inventory={inventory} />}
+          {recipe.ingredients.map((i) => (
+            <Need key={i.id} id={i.id} name={i.name} need={i.count} inventory={inventory} />
+          ))}
+          {recipe.secs >= 3600 && <span>{t("d.buildTime", { h: Math.round(recipe.secs / 3600) })}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface ComponentRowProps {
+  itemId: string;
+  itemName: string;
+  comp: Component;
+  owned: number;
+  craft: CraftInfo | null;
+  recipe: Recipe | undefined;
+  inventory: InventorySnapshot | null;
+}
+
+function ComponentRow({ itemId, itemName, comp, owned, craft, recipe, inventory }: ComponentRowProps) {
   const { t, part, lang } = useI18n();
   const full = owned >= comp.count;
   const relics = comp.sources.filter((s) => s.relic);
@@ -330,22 +419,29 @@ function ComponentRow({ itemId, itemName, comp, owned }: { itemId: string; itemN
         : t("d.relicsRot", { m: inRotation, n: relics.length });
   return (
     <div className={`comp${full ? " is-own" : ""}`}>
-      <PartChip itemId={itemId} itemName={itemName} comp={comp} owned={owned} large />
+      <PartChip itemId={itemId} itemName={itemName} comp={comp} owned={owned} large craft={craft} />
       <div>
         <div className="comp-name">
           {part(comp.name)}
           {comp.count > 1 && <span className="x nums">×{comp.count}</span>}
         </div>
-        <div className="comp-sub">{[comp.count > 1 ? t("d.ownedN", { a: owned, b: comp.count }) : "", relicLine].filter(Boolean).join(" · ") || " "}</div>
+        <div className="comp-sub">{[comp.count > 1 && !craft ? t("d.ownedN", { a: owned, b: comp.count }) : "", relicLine].filter(Boolean).join(" · ") || " "}</div>
       </div>
-      <button
-        type="button"
-        className={`own-toggle${full ? " on" : ""}`}
-        aria-pressed={full}
-        onClick={() => useUser.getState().setOwned(itemId, comp.id, full ? 0 : comp.count)}
-      >
-        {full ? t("d.owned") : t("d.markOwned")}
-      </button>
+      {craft ? (
+        <span className={`have nums${full ? " ok" : ""}`}>
+          {owned}/{comp.count}
+        </span>
+      ) : (
+        <button
+          type="button"
+          className={`own-toggle${full ? " on" : ""}`}
+          aria-pressed={full}
+          onClick={() => useUser.getState().setOwned(itemId, comp.id, full ? 0 : comp.count)}
+        >
+          {full ? t("d.owned") : t("d.markOwned")}
+        </button>
+      )}
+      {recipe && !full && <PartRecipe comp={comp} recipe={recipe} craft={craft} inventory={inventory} />}
       <div className="relics">
         {shown.map((s) => (
           <RelicTag key={s.name} s={s} />
@@ -436,7 +532,7 @@ function MarketSection({ row }: { row: FoundryRow }) {
   const { t, part, ago, num } = useI18n();
   const { item } = row;
   const index = useMarketIndex();
-  const owned = useUser((s) => s.owned);
+  const owned = useObtained();
   const setSlug = marketSlugFor(item, index.data);
   const build = item.components.filter(isBuildPart);
   const missing = useMemo(
@@ -562,7 +658,7 @@ function DrawerFoot({ row }: { row: FoundryRow }) {
   const slug = marketSlugFor(item, index.data);
   return (
     <div className="d-foot">
-      {build.length > 0 && (
+      {build.length > 0 && !row.craft && (
         <button
           type="button"
           className="btn btn-secondary btn-sm"

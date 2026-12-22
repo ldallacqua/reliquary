@@ -21,6 +21,7 @@ path = "src/main.rs"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+memchr = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "~2.12", features = [] }
@@ -31,8 +32,17 @@ thiserror = "2"
 tokio = { version = "1", features = ["time"] }
 
 [target.'cfg(windows)'.dependencies]
-# The splash's rounded corners, as the installer's window has them.
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Dwm"] }
+# The splash's rounded corners, as the installer's window has them (Dwm), listening to the game's
+# log (gamelog.rs), and reading the inventory from the running game (inventory.rs), read-only.
+windows-sys = { version = "0.61", features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Dwm",
+  "Win32_Security",
+  "Win32_System_Diagnostics_Debug",
+  "Win32_System_Diagnostics_ToolHelp",
+  "Win32_System_Memory",
+  "Win32_System_Threading",
+] }
 ureq = { version = "3.5", features = ["json"] }
 
 [profile.release]

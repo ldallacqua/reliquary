@@ -25,6 +25,24 @@ async function openHowTo(page) {
   await page.locator(".howto .btn").first().scrollIntoViewIfNeeded();
   await page.waitForTimeout(400);
 }
+
+/** Opens what the inventory button has to say, once the mock said what happened. */
+async function openInventory(page) {
+  await page.waitForTimeout(500);
+  await page.locator(".inv-btn").click();
+  await page.waitForTimeout(500);
+}
+/** The end of the open drawer: resources, and what comes after. */
+async function scrollDown(page) {
+  await page.locator(".drawer").hover();
+  await page.mouse.wheel(0, 420);
+  await page.waitForTimeout(400);
+}
+/** The Mastery Helper's "Almost there" group. */
+async function showAlmost(page) {
+  await page.locator(".group-h").filter({ hasText: /Almost there|Quase lá/ }).first().evaluate((el) => el.scrollIntoView({ block: "center" }), null, { timeout: 5000 });
+  await page.waitForTimeout(400);
+}
 const scenarios = [
   { name: "foundry", q: "view=foundry" },
   { name: "foundry-midgame", q: "view=foundry&scenario=midgame" },
@@ -33,6 +51,27 @@ const scenarios = [
   { name: "foundry-drawer-mastered", q: "view=foundry&open=Ash%20Prime" },
   { name: "foundry-empty-search", q: "view=foundry&search=zzzz" },
   { name: "foundry-no-profile", q: "scenario=skipped" },
+  { name: "inventory-foundry", q: "view=foundry&scenario=midgame&inventory=on" },
+  { name: "inventory-buildable", q: "view=foundry&scenario=midgame&inventory=on&filter=buildable" },
+  { name: "inventory-almost", q: "view=foundry&scenario=midgame&inventory=on&filter=almost" },
+  { name: "inventory-compact", q: "view=foundry&scenario=midgame&inventory=on&filter=almost", density: "compact" },
+  { name: "inventory-no-profile", q: "scenario=skipped&inventory=on&filter=buildable,almost" },
+  { name: "inventory-ask", q: "view=foundry&inventory=ask" },
+  { name: "inventory-new", q: "view=foundry&inventory=new", before: openInventory },
+  { name: "inventory-read", q: "view=foundry&scenario=midgame&inventory=on", before: openInventory },
+  { name: "inventory-reading", q: "view=foundry&scenario=midgame&inventory=reading", before: openInventory },
+  { name: "inventory-taken", q: "view=foundry&scenario=midgame&inventory=taken", before: openInventory },
+  { name: "inventory-denied", q: "view=foundry&scenario=midgame&inventory=denied", before: openInventory },
+  { name: "inventory-missing", q: "view=foundry&scenario=midgame&inventory=missing", before: openInventory },
+  { name: "inventory-drawer", q: "view=foundry&scenario=midgame&inventory=on&open=Titania" },
+  { name: "inventory-drawer-short", q: "view=foundry&scenario=midgame&inventory=on&open=Itzal", before: scrollDown },
+  { name: "inventory-drawer-far", q: "view=foundry&scenario=midgame&inventory=on&open=Aeolak", before: scrollDown },
+  { name: "drawer-recipes", q: "view=foundry&open=Itzal", before: scrollDown },
+  { name: "inventory-mastery-easy", q: "view=mastery&strategy=easy&scenario=midgame&inventory=on" },
+  { name: "inventory-mastery-almost", q: "view=mastery&strategy=easy&scenario=midgame&inventory=on", before: showAlmost },
+  { name: "inventory-mastery-relics", q: "view=mastery&strategy=relics&scenario=midgame&inventory=on" },
+  { name: "inventory-settings", q: "settings=1&inventory=on" },
+  { name: "inventory-settings-taken", q: "settings=1&inventory=taken" },
   { name: "mastery-easy", q: "view=mastery&strategy=easy&scenario=midgame" },
   { name: "mastery-relics", q: "view=mastery&strategy=relics&scenario=midgame" },
   { name: "mastery-platinum", q: "view=mastery&strategy=platinum&scenario=midgame", wait: 6000 },
@@ -68,26 +107,29 @@ const scenarios = [
 
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ channel: process.env.REVIEW_BROWSER ?? "msedge" });
-let n = 0;
-for (const s of scenarios.filter((s) => s.name.includes(filter))) {
-  for (const lang of langs) {
-    for (const [w, h] of s.sizes ?? sizes) {
-      const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: s.scale ?? 1 });
-      if (s.density) {
-        await page.addInitScript((d) => {
-          const raw = localStorage.getItem("reliquary.user");
-          if (!raw) localStorage.setItem("reliquary.user", JSON.stringify({ version: 1, accountId: "5a1b2c3d4e5f60718293a4b5", onboarded: true, density: d }));
-        }, s.density);
-      }
-      await page.goto(`${BASE}${s.page ?? ""}?${s.q}&lang=${lang}`, { waitUntil: "networkidle" }).catch(() => {});
-      await page.waitForTimeout(s.wait ?? (s.name === "loading" ? 600 : 1800));
-      if (s.before) await s.before(page);
-      const file = join(out, `${s.name}.${lang}.${w}x${h}.png`);
-      await page.screenshot({ path: file });
-      await page.close();
-      n++;
+const jobs = scenarios
+  .filter((s) => s.name.includes(filter))
+  .flatMap((s) => langs.flatMap((lang) => (s.sizes ?? sizes).map((size) => ({ s, lang, size }))));
+const n = jobs.length;
+/** Takes the next picture until none is left. Each has its own page, so a few can run side by side. */
+async function worker() {
+  for (let job = jobs.shift(); job; job = jobs.shift()) {
+    const { s, lang, size: [w, h] } = job;
+    const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: s.scale ?? 1 });
+    if (s.density) {
+      await page.addInitScript((d) => {
+        const raw = localStorage.getItem("reliquary.user");
+        if (!raw) localStorage.setItem("reliquary.user", JSON.stringify({ version: 1, accountId: "5a1b2c3d4e5f60718293a4b5", onboarded: true, density: d }));
+      }, s.density);
     }
+    await page.goto(`${BASE}${s.page ?? ""}?${s.q}&lang=${lang}`, { waitUntil: "networkidle" }).catch(() => {});
+    await page.waitForTimeout(s.wait ?? (s.name === "loading" ? 600 : 1800));
+    if (s.before) await s.before(page);
+    const file = join(out, `${s.name}.${lang}.${w}x${h}.png`);
+    await page.screenshot({ path: file });
+    await page.close();
   }
 }
+await Promise.all(Array.from({ length: 4 }, worker));
 await browser.close();
 console.log(`${n} screenshots -> ${out}`);

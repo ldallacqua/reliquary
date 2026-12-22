@@ -1,12 +1,13 @@
 // Foundry card and the owned-part chip. Hover, lock-on brackets and art lift are CSS (app.css),
 // so hundreds of cards cost nothing at rest; React only re-renders the card whose marks changed.
 
-import { CircleCheck, Hammer, Star, Vault } from "lucide-react";
+import { CircleCheck, Hammer, Hourglass, Star, Vault } from "lucide-react";
 import { memo, useEffect, useRef, useState } from "react";
 import { imgUrl } from "@/lib/backend";
+import type { CraftInfo, PartState } from "@/lib/craft";
 import type { FoundryRow } from "@/lib/foundry";
 import { isBuildPart } from "@/lib/helper";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, type I18n, type StringKey } from "@/lib/i18n";
 import { maxMastery } from "@/lib/mastery";
 import { useUser } from "@/lib/store";
 import type { Component } from "@/lib/types";
@@ -15,7 +16,7 @@ import { Ring, useAnnounce } from "./primitives";
 
 const MAX_CHIPS = 5;
 
-/* ─────────────── Part chip: click cycles 0 → count ─────────────── */
+/* ─────────────── Part chip: click cycles 0 → count, unless the inventory is read from the game ─────────────── */
 
 export const PartChip = memo(function PartChip({
   itemId,
@@ -23,18 +24,27 @@ export const PartChip = memo(function PartChip({
   comp,
   owned,
   large = false,
+  craft = null,
+  onOpen,
 }: {
   itemId: string;
   itemName: string;
   comp: Component;
   owned: number;
   large?: boolean;
+  /** Set when the amounts come from the inventory: the chip then shows them and marks nothing. */
+  craft?: CraftInfo | null;
+  /** What a click does on such a chip. */
+  onOpen?: () => void;
 }) {
   const { t, part } = useI18n();
   const [ping, setPing] = useState(0);
   const full = owned >= comp.count;
   const name = part(comp.name);
-  const tip = full
+  const state: PartState = (!full && craft?.parts[comp.id]) || "none";
+  const tip = craft
+    ? readTip(t, name, comp.count, owned, state)
+    : full
     ? t("chip.full", { p: name })
     : owned > 0
       ? t("chip.partial", { p: name, a: owned, b: comp.count })
@@ -49,17 +59,8 @@ export const PartChip = memo(function PartChip({
   };
 
   const src = imgUrl(comp.image);
-  return (
-    <button
-      type="button"
-      className={`chip${large ? " lg" : ""}`}
-      data-own={owned}
-      data-full={full ? 1 : 0}
-      aria-pressed={full}
-      aria-label={tip}
-      data-tip={tip}
-      onClick={onClick}
-    >
+  const face = (
+    <>
       {src ? (
         <img src={src} alt="" loading="lazy" draggable={false} onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
       ) : null}
@@ -86,9 +87,28 @@ export const PartChip = memo(function PartChip({
           onAnimationEnd={() => setPing(0)}
         />
       )}
+    </>
+  );
+  const attrs = { "data-own": owned, "data-full": full ? 1 : 0, "aria-label": tip, "data-tip": tip };
+  // Not a button: on a card the whole card opens the details, for the keyboard too.
+  if (craft)
+    return (
+      <span className={`chip is-read${large ? " lg" : ""}`} role="img" data-part={state} onClick={onOpen} {...attrs}>
+        {face}
+      </span>
+    );
+  return (
+    <button type="button" className={`chip${large ? " lg" : ""}`} aria-pressed={full} onClick={onClick} {...attrs}>
+      {face}
     </button>
   );
 });
+
+function readTip(t: I18n["t"], p: string, count: number, have: number, state: PartState): string {
+  if (state !== "none") return t(`chip.${state}` as StringKey, { p });
+  if (count > 1) return t("chip.hasN", { p, a: have, b: count });
+  return t(have >= count ? "chip.has" : "chip.lacks", { p });
+}
 
 /* ─────────────── Card ─────────────── */
 
@@ -117,7 +137,7 @@ function ItemCardImpl({ row, owned, selected, hasProfile, onOpen }: CardProps) {
   const { t, num, one } = useI18n();
   const { item, progress } = row;
   const st = cardState(row, hasProfile);
-  const ready = row.ready && hasProfile;
+  const ready = row.ready && (hasProfile || row.craft != null);
   const artRef = useRef<HTMLImageElement>(null);
   const [sweep, setSweep] = useState(0);
   const wasReady = useRef(ready);
@@ -200,7 +220,7 @@ function ItemCardImpl({ row, owned, selected, hasProfile, onOpen }: CardProps) {
         {parts.length > 0 && (
           <div className="c-parts" aria-label={t("a11y.parts", { a: row.partsOwned, b: row.partsTotal })}>
             {shown.map((c) => (
-              <PartChip key={c.id} itemId={item.id} itemName={item.name} comp={c} owned={owned?.[c.id] ?? 0} />
+              <PartChip key={c.id} itemId={item.id} itemName={item.name} comp={c} owned={owned?.[c.id] ?? 0} craft={row.craft} onOpen={open} />
             ))}
             {hidden > 0 && (
               <button type="button" className="chip chip-more nums" data-tip={t("chip.more", { n: hidden })} onClick={open}>
@@ -238,9 +258,9 @@ function ItemCardImpl({ row, owned, selected, hasProfile, onOpen }: CardProps) {
 }
 
 function StateLine({ row, hasProfile, ready }: { row: FoundryRow; hasProfile: boolean; ready: boolean }) {
-  const { t } = useI18n();
-  const { progress, item } = row;
-  if (!hasProfile) return <span className="c-state">—</span>;
+  const i18n = useI18n();
+  const { t } = i18n;
+  const { progress, item, craft } = row;
   if (ready)
     return (
       <span className="c-state st-ready swap-in" key="ready">
@@ -264,11 +284,44 @@ function StateLine({ row, hasProfile, ready }: { row: FoundryRow; hasProfile: bo
         {t("st.rank", { r: progress.rank, m: item.maxRank })}
       </span>
     );
+  if (craft?.state === "building")
+    return (
+      <span className="c-state st-building swap-in" key="building">
+        <Hourglass className="i" />
+        {t("st.building")}
+      </span>
+    );
+  if (craft?.inArsenal)
+    return (
+      <span className="c-state swap-in" key="arsenal">
+        {t("st.arsenal")}
+      </span>
+    );
+  if (craft?.state === "almost" || craft?.state === "blueprint") {
+    const text = missingText(i18n, craft);
+    return (
+      <span className={`c-state swap-in${craft.state === "almost" ? " st-almost" : ""}`} key={craft.state} data-tip={text}>
+        <span className="st-txt">{text}</span>
+      </span>
+    );
+  }
+  if (!hasProfile) return <span className="c-state">—</span>;
   return (
     <span className="c-state swap-in" key="unranked">
       {t("st.unranked")}
     </span>
   );
+}
+
+/** The one thing an item is short of, in a few words. */
+export function missingText({ t, num, part }: I18n, craft: CraftInfo): string {
+  const m = craft.missing[0];
+  if (!m) return "";
+  if (m.kind === "credits") return t("st.missingCredits", { n: num(m.need - m.have) });
+  if (m.kind === "rank") return t("st.missingRank", { n: m.need });
+  const p = part(m.component!.name);
+  if (craft.parts[m.component!.id] === "buildable") return t("st.buildFirst", { p });
+  return m.need > 1 ? t("st.missingN", { p, a: num(m.have), b: num(m.need) }) : t("st.missing", { p });
 }
 
 export const ItemCard = memo(
@@ -278,6 +331,7 @@ export const ItemCard = memo(
     a.row.progress.xp === b.row.progress.xp &&
     a.row.partsOwned === b.row.partsOwned &&
     a.row.ready === b.row.ready &&
+    a.row.craft === b.row.craft &&
     a.row.favorite === b.row.favorite &&
     a.owned === b.owned &&
     a.selected === b.selected &&
